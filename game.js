@@ -20,13 +20,13 @@ const NAMES = 'Marta Tobin Isolde Perrin Agnes Wilmot Sabra Corwin Hester Aldo B
 const CRAFT = ['master woodcutter', 'champion farmer', 'master miller', 'master smith', 'famous merchant', 'master mason', 'great scholar'];
 const YEAR = 14; // seconds of play in a year of a townsperson's life
 const fresh = () => ({ v: 1, stories: 0, told: 0, up: {}, past: [], n: 0, run: null, met: {}, turns: 0 });
-const newRun = (seed, land, clime) => { const c = startCoin(S.up.cart || 0); return { seed, land, clime, map: 2, log: '', coin: c, tot: c, a: [0, 0, 0, 0, 0, 0, 0], b: [0, 0, 0, 0, 0, 0, 0], gift: [1, 1, 1, 1, 1, 1, 1], bonus: 0, more: 0, mood: 'g', grown: 0, visit: 45, t: 0, age: 1, work: null, choice: '', folk: [], fest: 0, nextFest: 150 } };
+const newRun = (seed, land, clime) => { const c = startCoin(S.up.cart || 0); return { seed, land, clime, map: 2, one: 1, log: '', coin: c, tot: c, a: [0, 0, 0, 0, 0, 0, 0], b: [0, 0, 0, 0, 0, 0, 0], gift: [1, 1, 1, 1, 1, 1, 1], bonus: 0, more: 0, mood: 'g', grown: 0, visit: 45, t: 0, age: 1, work: null, choice: '', folk: [], fest: 0, nextFest: 150 } };
 // Saves from before ages load as Medieval towns, with their big choice still to make. Nothing is taken away.
-function mend(s) { if (!s || s.v !== 1) return null; s.met ||= {}; s.turns ||= 0; const R = s.run; if (R) { if (!R.age) { R.a = R.a.map((a, i) => { for (let k = 0; k < Math.floor(R.b[i] / 10); k++) a *= (1 + share(k)) ** 10; return Math.min(1e300, a) }); R.ease = R.b.map(b => rise(b) - Math.floor(b / 10)); R.age = 2; R.work = null; R.choice = '' } R.folk ||= []; R.fest ||= 0; R.nextFest ??= 150 } return s }
+function mend(s) { if (!s || s.v !== 1) return null; s.met ||= {}; s.turns ||= 0; const R = s.run; if (R) { if (!R.age) { R.ease = R.b.map(b => rise(b) - Math.floor(b / 10)); R.age = 2; R.work = null; R.choice = '' } else if (!R.one) R.ease = R.b.map((b, i) => rise(b) - wasRise(b) + (R.ease ? R.ease[i] : 0)); if (!R.one) { R.one = 1; R.a = R.a.map((a, i) => a && Math.max(1, a / skill(R.b[i]))) } R.folk ||= []; R.fest ||= 0; R.nextFest ??= 150 } return s }
 const up = id => S.up[id] || 0;
 const perks = () => { const p = shuffle(RNG(mix(S.run.seed, 4242)), PERKS); return town.marks.map((m, i) => ({ m, ...p[i % p.length] })) };
-const miles = b => { let x = 1; for (let j = Math.floor(b / 10) - 1; j >= 0; j--) x *= mile(j); return x }, mile = j => Math.min(5, 2 + j * .5); // every 10th hire: ×2, ×2.5, ×3 ...
-const crew = i => Math.max(1, Math.floor(S.run.a[i] * share(Math.floor(S.run.b[i] / 10)))); // how many come with the next hire
+const skill = b => { let x = 1; for (let k = 0; k * 10 < b; k++) x *= (1 + share(k)) ** Math.min(10, b - k * 10); return x }; // every hire adds one worker and makes the whole trade this much better
+const miles = b => { let x = skill(b); for (let j = Math.floor(b / 10) - 1; j >= 0; j--) x *= mile(j); return x }, mile = j => Math.min(5, 2 + j * .5); // every 10th hire: ×2, ×2.5, ×3 ...
 let heat = 0; // how well stoked the hearth is, 0 to 1
 const boost = () => (1 + heat * .25) * (S.run.fest > 0 ? 2 + (S.run.cheer || 0) : 1);
 let M = {}; // multipliers, worked out again when something changes
@@ -37,14 +37,16 @@ function calc() {
 }
 // Prices follow what hires are worth: ten hires that multiply a trade by 8 move the price as far as three plain doublings would.
 // The first ten stay flat; after that the price also climbs a little inside each ten.
-const share = k => Math.min(.25, .1 + .03 * k), rung = [0]; for (let k = 0; k < 100; k++) rung.push(rung[k] + 1 + (Math.log2((1 + share(k)) ** 10 * mile(k)) - 1) * (k ? .8 : .3));
+const share = k => Math.min(.2, .08 + .02 * k), rung = [0]; for (let k = 0; k < 100; k++) rung.push(rung[k] + 1 + (Math.log2((1 + share(k)) ** 10 * mile(k)) - 1) * (k ? 1.1 : 1.2));
 const rise = b => { const k = Math.floor(b / 10); return rung[k] + (k ? (rung[k + 1] - rung[k]) * (b % 10) / 10 * .5 : 0) };
+// what rise() was in the preview, so those saves keep the prices they had
+const wasRise = b => { const f = k => 1 + (Math.log2((1 + Math.min(.25, .1 + .03 * k)) ** 10 * mile(k)) - 1) * (k ? .8 : .3), k = Math.floor(b / 10); let x = 0; for (let j = 0; j < k; j++) x += f(j); return x + (k ? f(k) * (b % 10) / 10 * .5 : 0) };
 const cost = i => { const q = rise(S.run.b[i]) - (S.run.ease ? S.run.ease[i] : 0); return BASE[i] * GROW[i] ** (q + Math.max(0, q - 1) ** 2 * (M.cheap ? .07 : .09)) };
 const shown = i => !i || (S.run.age > 1 || i < 4) && S.run.b[i - 1] > 0 && (S.run.b[i] > 0 || S.run.tot > BASE[i] * .02 || S.run.b[i - 1] >= 5);
 const level = () => Math.log10(S.run.tot + 1), wants = () => Math.min(540, Math.floor(4.7 * level() ** 1.2 * M.grow)) + S.run.bonus;
 const gain = () => { const L = level(); return L < 9 || S.run.age < 2 ? 0 : Math.floor(((L - 8) ** 1.45 / 1.6 + town.marks.length + 1) * M.story) + M.more };
-function buy(i, max) { const R = S.run; let n = 0; for (let k = 0; k < max; k++) { if (R.b[i] >= 990 || i && !R.b[i - 1] || i > 3 && R.age < 2) break; const c = cost(i); if (R.coin < c) break; R.coin -= c; R.a[i] += crew(i); R.b[i]++; n++; if (R.b[i] % 10 === 0 || R.b[i] === 1) { queue.push(String(i)); if (R.b[i] === 10) meet(i); calc() } } return n }
-function earn(dt, k = 1) { const R = S.run, m = M.m; for (let i = 6; i > 0; i--)R.a[i - 1] += R.a[i] * m[i] * .035 * dt * k; const g = R.a[0] * m[0] * dt * k * (k === 1 ? boost() : 1); R.coin = Math.min(1e300, R.coin + g); R.tot = Math.min(1e300, R.tot + g); R.t += dt }
+function buy(i, max) { const R = S.run; let n = 0; for (let k = 0; k < max; k++) { if (R.b[i] >= 990 || i && !R.b[i - 1] || i > 3 && R.age < 2) break; const c = cost(i); if (R.coin < c) break; R.coin -= c; R.a[i]++; R.b[i]++; n++; calc(); if (R.b[i] % 10 === 0 || R.b[i] === 1) { queue.push(String(i)); if (R.b[i] === 10) meet(i) } } return n }
+function earn(dt, k = 1) { const R = S.run, m = M.m; for (let i = 6; i > 0; i--)R.a[i - 1] += R.a[i] * m[i] * .01 * dt * k; const g = R.a[0] * m[0] * dt * k * (k === 1 ? boost() : 1); R.coin = Math.min(1e300, R.coin + g); R.tot = Math.min(1e300, R.tot + g); R.t += dt }
 function grow(n, show) { // let the town take n steps
   const R = S.run; for (let i = 0; i < n; i++) { let ch; while (queue.length && !ch) ch = town.step(+queue.shift()); if (!ch) { if (R.grown >= wants()) return i; ch = R.mood; R.grown++ } step(ch, show) } return n
 }
@@ -58,7 +60,7 @@ function start(run) { S.run = run; preview = null; view = null; queue = []; news
 const R0 = () => { grow(4, false); S.run.grown = Math.max(S.run.grown, 4) };
 
 // ---- great works and the turn of an age
-const great = () => GREAT[S.run.age], past = () => 10 ** (2.4 * (S.turns - (S.run.age > 1 && S.run.turned ? 1 : 0))), price = () => great().cost[S.run.work.n] * past() * (S.run.choice === 'K' ? .25 : 1);
+const great = () => GREAT[S.run.age], past = () => 10 ** (2.6 * (S.turns - (S.run.age > 1 && S.run.turned ? 1 : 0))), price = () => great().cost[S.run.work.n] * past() * (S.run.choice === 'K' ? .25 : 1);
 function plan() { const R = S.run; if (!R.work && R.tot >= great().opens * past() && (R.age < 2 || R.choice)) { R.work = { n: 0 }; step('G', true); draw() } }
 function fund() { const R = S.run; if (!R.work || R.work.n > 4 || R.coin < price()) return false; R.coin -= price(); R.work.n++; step('F', true); V.stoke(25); if (R.work.n > 4 && R.age === 2) party(); calc(); save(); return true }
 function choose(c) { const R = S.run; if (R.choice || !CHOICES[c] || R.age === 1 && !(R.work && R.work.n > 4)) return; if (R.age === 1) { step('B', true); R.age = 2; R.work = null; R.turned = 1; S.turns++ } R.choice = c; step(c, true); calc(); V.stoke(60); V.orbit.tx = V.orbit.tz = 0; party(); draw(); save() }
@@ -102,7 +104,7 @@ const set = (id, v) => { const e = $(id); if (e && e.textContent !== v) e.textCo
 function tick() {
   const looking = view !== null || preview !== null; for (const i of ['coin', 'rate', 'line']) $(i).hidden = looking;
   const R = S.run; set('coin', fmt(R.coin)); set('rate', `+${fmt(R.a[0] * M.m[0] * boost())} a second`); const st = $('stoke'); st.hidden = looking; st.style.setProperty('--h', Math.round(heat * 100) + '%'); set('stokeT', R.fest > 0 ? `Festival ×${(2 + (R.cheer || 0)).toFixed(1)}` : 'Stoke'); st.classList.toggle('fest', R.fest > 0); set('ppl', view === null && preview === null ? `${fmt(M.ppl)} people, ${R.age === 1 ? 'Hearth' : 'Medieval'} age` : 'Just looking');
-  if (tab === 'trades') { TRADES.forEach((t, i) => { const e = $('r' + i); if (!e) return; const s = shown(i); if (e.hidden === s) e.hidden = !s; if (!s) return; const c = cost(i); set('a' + i, fmt(R.a[i])); set('m' + i, `×${fmt(M.m[i])}, ${R.b[i] < 10 ? (i ? 'train ' + MAKES[i] : 'earn coin') : `next ten ×${mile(Math.floor(R.b[i] / 10))}`}`); $('p' + i).style.setProperty('--n', R.b[i] % 10); const b = $('b' + i), can = R.coin >= c; set('h' + i, 'Hire ' + fmt(crew(i))); set('c' + i, fmt(c)); if (b.disabled === can) b.disabled = !can }); const nx = !R.b[0] && R.coin < 10 ? 'Tap the fire to earn your first coins.' : R.b[0] < 10 ? 'Every tenth hire makes the whole trade stronger, and the town shows it.' : ''; const wk = workCard(); if (wk !== $('work').was) { $('work').was = wk; $('work').innerHTML = wk } const fb = $('fund'); if (fb && R.work && R.work.n < 5) { const no = R.coin < price(); if (fb.disabled !== no) fb.disabled = no } set('hint', nx); $('hint').hidden = !nx }
+  if (tab === 'trades') { TRADES.forEach((t, i) => { const e = $('r' + i); if (!e) return; const s = shown(i); if (e.hidden === s) e.hidden = !s; if (!s) return; const c = cost(i); set('a' + i, fmt(R.a[i])); set('m' + i, `×${fmt(M.m[i])}, ${R.b[i] ? `+${Math.round(share(Math.floor(R.b[i] / 10)) * 100)}% a hire, ${10 - R.b[i] % 10} more for ×${mile(Math.floor(R.b[i] / 10))}` : i ? 'train ' + MAKES[i] : 'earn coin'}`); $('p' + i).style.setProperty('--n', R.b[i] % 10); const b = $('b' + i), can = R.coin >= c; set('h' + i, 'Hire 1'); set('c' + i, fmt(c)); if (b.disabled === can) b.disabled = !can }); const nx = !R.b[0] && R.coin < 10 ? 'Tap the fire to earn your first coins.' : R.b[0] < 10 ? 'Every hire makes the whole trade better. Every tenth is a big jump, and the town shows it.' : ''; const wk = workCard(); if (wk !== $('work').was) { $('work').was = wk; $('work').innerHTML = wk } const fb = $('fund'); if (fb && R.work && R.work.n < 5) { const no = R.coin < price(); if (fb.disabled !== no) fb.disabled = no } set('hint', nx); $('hint').hidden = !nx }
   if (tab === 'legacy' && !sites) { const g = gain(), b = $('go'); set('gain', String(g)); set('gt', g ? ' stories to carry to the next town. Your coin and trades stay behind.' : S.run.age < 2 ? ' stories yet. Finish the hearth-hall first, and the town will have stories worth telling.' : ` stories yet. Earn ${fmt(1e9)} coin in this town first (${fmt(R.tot)} so far).`); if (b.disabled === !!g) b.disabled = !g }
   const dot = gain() > 0 && !S.n; $('legacydot').hidden = !dot;
 }
@@ -162,6 +164,6 @@ function loop(t) {
   V.frame(dt); if ((tk += dt) > .12) { tk = 0; tick() } if ((saveT += dt) > 8) { saveT = 0; save() } if (!document.hidden) next()
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = Date.now(); save() } else { last = performance.now(); if (hid) away((Date.now() - hid) / 1e3); hid = 0; next() } }); addEventListener('pagehide', save);
-window.HS = { get S() { return S }, get town() { return town }, buy, earn, grow, calc, draw, gain, auto, tick, get M() { return M }, wants, scout, settle: i => { preview = i; settle() }, level, fund, choose, plan, price, stoke, crew, live, party, visitor, mend, get offer() { return offer } };
+window.HS = { get S() { return S }, get town() { return town }, buy, earn, grow, calc, draw, gain, auto, tick, get M() { return M }, wants, scout, settle: i => { preview = i; settle() }, level, fund, choose, plan, price, stoke, live, party, visitor, mend, get offer() { return offer } };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
 }
