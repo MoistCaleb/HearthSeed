@@ -13,12 +13,19 @@ An idle incremental game, phone first (iPhone, portrait, touch). The player runs
 
 ## Where it stands
 
-`DESIGN.md` is the approved plan for the whole game (seven ages, to space). Ages 1 (Hearth) and 2 (Medieval) are built. Nothing new gets added until Caleb has played them for a few days.
+`DESIGN.md` is the approved plan for the whole game (seven ages, to space). Ages 1 (Hearth), 2 (Medieval) and 3 (Renaissance, with voyages and research) are built. Next is the Industrial age with the railway, once Caleb has played the Renaissance.
 
 Caleb's decisions for ages 1 and 2:
 - Tapping the fire gives a small bonus forever and is never required.
 - Trouble (wolves, bandits) only offers chances to win something. Never take progress away.
 - Up to four named townsfolk per town, who age and pass their trade to an apprentice. One comes along when moving on.
+
+## The Renaissance
+
+- Starts from a finished minster (`reborn()`): coin and town stay, the seven old trades become one Old Town row that runs itself and lifts the Weavers, trades 7 to 11 take over.
+- Its prices are in units of `run.unit` (what the town earned a second at the turn), and `run.lift` cancels the multipliers the town already had, so the age takes about as long in every town. Each earlier Renaissance makes it 3 times quicker.
+- Voyages and research (`clocks()`) use real time, with no limit while away. Finds are `FINDS` in `town.js`, drawn in `art/finds.js`; `S.logbook` is kept for good, and finished collections pay everywhere.
+- Homes can make way for big buildings from this age on (`room()`, `raze()`). The four oldest never do.
 
 ## Art
 
@@ -38,18 +45,19 @@ In `game.js`: a purchase is always one hire. `share()` is how much better it mak
   `V.fly()` is the floating camera: a run of shots (`drift`, `street`, `circle`) with fades between.
 - `game.js`: economy, saves, panel, visitors, moving on. `window.HS` exposes the game for testing.
 - `art/`: building art. `kit.js` loads first.
-- `tools/check-towns.cjs`: old towns must rebuild exactly. `tools/check-ages.cjs [part parts]`: new towns fit everything. `tools/check-saves.cjs`: old saves load whole. `tools/play.cjs [seed] [towns] [minutes]`: a simulated player for pacing. Run them after changing `town.js` or `game.js`.
+- `tools/check-towns.cjs`: old towns must rebuild exactly. `tools/check-ages.cjs [part parts]`: new towns fit everything. `tools/check-saves.cjs`: old saves load whole. `tools/play.cjs [seed] [towns] [minutes]`: a simulated player for pacing; `ren 240` at the end plays on into the Renaissance for 240 minutes. Run them after changing `town.js` or `game.js`.
 
 ## Easy to break
 
 - Towns are rebuilt from `seed + log`, one letter per growth step. Letters in use are frozen; new behaviour needs a new letter. Changing random calls or placement in `town.js` changes every saved town.
 - Never use `Math.random()` in `town.js`; use the step's own `RNG`.
-- New towns have `run.map: 2` (site `v2`): radius 76 instead of 60 (`town.rad`), side streets, joined-up streets, paths to doors. Towns without it must keep the old rules, so guard any change with `S.v2`.
+- New towns have `run.map: 3`: the rules of 2, plus `escape()`, which gets boxed-in towns growing again.
+- Towns since the roads update have `run.map: 2` or more (site `v2`): radius 76 instead of 60 (`town.rad`), side streets, joined-up streets, paths to doors. Towns without it must keep the old rules, so guard any change with `S.v2`.
 - Saves are in localStorage under `hearthseed-1`. Old saves must keep loading: keep `v: 1` and add new fields with defaults in `mend()`.
 - Finished buildings are merged into 12 batches for speed. Don't leave one mesh per building.
 - Stay on three.js r160 unless you also move the project to ES modules.
 
 ## Not verified
 
-- Pacing comes from simulated play only: the simulated player turns the first age in 4 to 9 minutes, and later towns take 5 to 12. People are slower.
+- Pacing comes from simulated play only: the simulated player turns the first age in 4 to 9 minutes, and later towns take 5 to 12. People are slower. In the Renaissance the simulated player, who never looks away, finishes the exhibition hall in roughly 2 to 6 hours.
 - Frame rate on the iPhone has not been measured, only that the preview felt smooth (145,000 to 175,000 triangles). The wider map is 190,000 to 235,000 in under 40 draw calls.
