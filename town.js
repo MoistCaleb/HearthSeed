@@ -6,7 +6,7 @@ const pick = (r, a) => a[Math.floor(r() * a.length)];
 const shuffle = (r, a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v) };
-const RAD = 60;
+const RAD = 60, WIDE = 76; // towns founded with v 2 get the wide map and joined-up streets
 
 const CLIMES = {
   meadow: { name: 'green country', sky: '#9fd0c8', grass: ['#7ba34a', '#92b356', '#6c9443'], earth: ['#8f6240', '#6f4a33'], sand: '#d9c48c', water: '#2f8c98', trees: ['#4a7a3a', '#68954a', '#3b6a3c', '#87a84c'], pine: .2, dens: .5, sheet: '#1d4640', sheet2: '#2a5a51', accent: '#ffc64a', road: '#c9a877' },
@@ -51,12 +51,12 @@ const TIER0 = [1, 1, 1, 3, 1, 2, 3]; // how a trade building from before tiers i
 const TNAMES = [['Woodcutters\' store', 'Charcoal burners', 'Sawmill'], ['Field', 'Granary farm', 'Farmstead'], ['Windmill', 'Bakehouse', 'Storehouse'], ['Bog iron diggings', 'Bloomery', 'Smithy'], ['Market', 'Tavern', 'Cloth hall'], ['Quarry', 'Masons\' yard', 'Masons\' hall'], ['Shrine', 'Healer\'s house', 'Chapel']];
 const TUP = 'PQRSTUV';
 
-function makeSite(seed, land, clime) {
+function makeSite(seed, land, clime, v) {
   const r = RNG(mix(seed, 11)), P = a => pick(r, a);
   const l = P(Object.keys(LANDS)), c = P(Object.keys(CLIMES));
   const tr = shuffle(r, TRAITS).slice(0, 2);
   return {
-    seed, land: land || l, clime: clime || c, plan: P(Object.keys(PLANS)), name: P(N1) + P(N2), traits: tr, ang: r() * 6.283, p1: r() * 6.283, p2: r() * 6.283,
+    v2: v === 2, rad: v === 2 ? WIDE : RAD, seed, land: land || l, clime: clime || c, plan: P(Object.keys(PLANS)), name: P(N1) + P(N2), traits: tr, ang: r() * 6.283, p1: r() * 6.283, p2: r() * 6.283,
     walls: P(WALLS), roofs: P(ROOFS), roofs2: P(ROOFS), wood: P(WOODS), pitch: .75 + r() * .6, storey: 1.45 + r() * .4, front: r() < .5, round: r() < .45, stepped: r() < .4, turrets: r() < .45, beams: r() < .7,
     ring: r() < .6, ringAt: 95 + Math.floor(r() * 50), hilly: .5 + r(), marks: shuffle(r, Object.keys(MARKS)), stone: P(['#b9b1a4', '#a9a49f', '#c9b593', '#9b9aa3', '#cda98a'])
   };
@@ -67,8 +67,9 @@ function mkNoise(seed) {
   return (x, y) => n(x, y) * .6 + n(x * 2.1 + 9, y * 2.1) * .28 + n(x * 4.3, y * 4.3 + 5) * .12;
 }
 function mkHeight(s) {
-  const n = mkNoise(s.seed), ca = Math.cos(s.ang), sa = Math.sin(s.ang);
+  const n = mkNoise(s.seed), ca = Math.cos(s.ang), sa = Math.sin(s.ang), sc = RAD / s.rad;
   return (x, z) => {
+    x *= sc; z *= sc;
     const u = x * ca + z * sa, v = -x * sa + z * ca, R = Math.hypot(x, z);
     let h = 1.5 + (n(x * .035 + 50, z * .035 + 50) - .42) * 9 * s.hilly * smooth(6, 42, R), t = 1;
     if (s.land === 'river') { const c = 13 + Math.sin(u * .05 + s.p1) * 9 + Math.sin(u * .11 + s.p2) * 2.5 - Math.sin(s.p1) * 9; t = smooth(4.6, 13, Math.abs(v - c)) }
@@ -98,7 +99,7 @@ const segRect = (p, q, w) => ({ x: (p.x + q.x) / 2, z: (p.z + q.z) / 2, a: Math.
 
 class Town {
   constructor(site) {
-    this.site = site; this.h = mkHeight(site); this.log = ''; this.gb = {}; this.gs = {}; this.nodes = []; this.segs = []; this.tips = []; this.b = []; this.ring = null; this.marks = []; this.bridges = 0; this.moods = 0;
+    this.site = site; this.rad = site.rad; this.h = mkHeight(site); this.log = ''; this.gb = {}; this.gs = {}; this.nodes = []; this.segs = []; this.tips = []; this.b = []; this.ring = null; this.marks = []; this.bridges = 0; this.moods = 0;
     this.nextMark = 14; this.year = 612 + site.seed % 90; this.size = 10; this.tc = [0, 0, 0, 0, 0, 0, 0]; this.changes = []; this.news = [];
     const r = RNG(mix(site.seed, 77)); this.nodes.push({ x: 0, z: 0, k: 0 });
     const a0 = r() * 6.28, n = site.plan === 'star' ? 5 : site.plan === 'grid' ? 4 : site.plan === 'ribbon' ? 2 : 3;
@@ -114,7 +115,7 @@ class Town {
     return true;
   }
   road(r, wander) {
-    const S = this.site, H = this.h;
+    const S = this.site, H = this.h, lim = S.v2 ? 19 + 2.9 * Math.sqrt(this.b.length) : 1e9; if (S.v2 && this.segs.length > 9 && r() < .62) { const s = this.side(r); if (s) return s }
     for (let tr = 0; tr < 70; tr++) {
       let tip, branch = false; const wantB = S.plan === 'ribbon' ? .22 : S.plan === 'star' ? .35 : .45;
       if (this.tips.length && r() > wantB) { tip = this.tips[Math.floor(r() * this.tips.length)] }
@@ -126,11 +127,11 @@ class Town {
       if (S.plan === 'grid') a = this.a0 + Math.round((a - this.a0) / (Math.PI / 2)) * Math.PI / 2 + (r() - .5) * .05; else a += (r() - .5) * (S.plan === 'crooked' ? .75 : .32);
       const L = 5 + r() * 2.6; let x = p.x + Math.sin(a) * L, z = p.z + Math.cos(a) * L, bridge = false;
       const drop = () => { if (!branch && r() < .3) this.tips.splice(this.tips.indexOf(tip), 1) };
-      if (Math.hypot(x, z) > RAD - 6) { drop(); continue }
+      if (Math.hypot(x, z) > this.rad - 6) { drop(); continue } if (tr < 45 && Math.hypot(x, z) > lim) continue;
       if (H(x, z) < .6) {
         if (this.bridges > 4 || r() < .4) { continue }
         let k = L; while (k < 27 && (H(p.x + Math.sin(a) * k, p.z + Math.cos(a) * k) < .75)) k += 1.5; k += 1.5; x = p.x + Math.sin(a) * k; z = p.z + Math.cos(a) * k;
-        if (k > 27 || Math.hypot(x, z) > RAD - 6 || H(x, z) < .7) { drop(); continue } bridge = true;
+        if (k > 27 || Math.hypot(x, z) > this.rad - 6 || H(x, z) < .7) { drop(); continue } bridge = true;
       } else if (Math.abs(H(x, z) - H(p.x, p.z)) / L > .5) { drop(); continue }
       // join a nearby crossroads instead of stopping short of it
       let to = -1; for (let i = 0; i < this.nodes.length; i++) { const q = this.nodes[i]; if (i !== tip.n && q.k < 4 && Math.hypot(q.x - x, q.z - z) < 3.6 && Math.hypot(q.x - p.x, q.z - p.z) > 3.5 && !this.segs.some(s => (s.p === i && s.q === tip.n) || (s.q === i && s.p === tip.n))) { to = i; break } }
@@ -144,7 +145,60 @@ class Town {
       if (this.tips.length > 14) this.tips.shift();
       this.size = Math.max(this.size, Math.hypot(q.x, q.z)); this.changes.push({ k: 'road', seg });
       if (bridge) { this.bridges++; this.news.push(`A bridge now carries ${seg.name} over the water.`) }
+      if (S.v2) this.join(to);
       return seg;
+    }
+  }
+  // ---- joined-up streets (v2 towns)
+  // the nearest point on a street: [distance along it 0 to 1, x, z, distance]
+  near(s, x, z) { const p = this.nodes[s.p], q = this.nodes[s.q], dx = q.x - p.x, dz = q.z - p.z, f = clamp(((x - p.x) * dx + (z - p.z) * dz) / (dx * dx + dz * dz), 0, 1), X = p.x + dx * f, Z = p.z + dz * f; return [f, X, Z, Math.hypot(x - X, z - Z)] }
+  dry(p, q, steep = .5) { const L = Math.hypot(q.x - p.x, q.z - p.z), n = Math.ceil(L / 1.2); let a = this.h(p.x, p.z); for (let i = 1; i <= n; i++) { const b = this.h(lerp(p.x, q.x, i / n), lerp(p.z, q.z, i / n)); if (b < .6 || Math.abs(b - a) > steep * L / n + .12) return false; a = b } return true }
+  // a crossroads at that point of a street, splitting it in two if need be
+  cross(s, f, x, z) {
+    const L = s.rect.d; if (f * L < 1.9) return s.p; if ((1 - f) * L < 1.9) return s.q; const nd = { x, z, k: 2 }, i = this.nodes.push(nd) - 1, two = { ...s, p: i }; s.q = i;
+    for (const t of [s, two]) t.rect = segRect(this.nodes[t.p], this.nodes[t.q], t.w); this.segs.push(two); this.file(this.gs, two.rect, two); return i;
+  }
+  lay(i, j, w, name) { const p = this.nodes[i], q = this.nodes[j], R = segRect(p, q, w), seg = { p: i, q: j, w, bridge: false, rect: R, name, link: 1 }; this.segs.push(seg); this.file(this.gs, R, seg); p.k++; q.k++; this.changes.push({ k: 'road', seg }); return seg }
+  // walking distance between two crossroads, giving up past `max`
+  walk(i, j, max) { const D = new Map([[i, 0]]), Q = [i]; while (Q.length) { let b = 0; for (let k = 1; k < Q.length; k++) if (D.get(Q[k]) < D.get(Q[b])) b = k; const n = Q.splice(b, 1)[0], d = D.get(n); if (n === j) return d; if (d > max) return max; for (const s of this.links(n)) { const m = s.p === n ? s.q : s.p, e = d + s.rect.d; if (e < (D.get(m) ?? 1e9)) { if (!D.has(m) || !Q.includes(m)) Q.push(m); D.set(m, e) } } } return max }
+  links(n) { return this.segs.filter(s => s.p === n || s.q === n) }
+  // run a street from crossroads i to another nearby street, when walking there is a long way round
+  join(i) {
+    const nd = this.nodes[i], mine = this.links(i), reach = nd.k < 2 ? 17 : 12; if (nd.k > 3) return; const c = [];
+    for (const s of this.segs) { if (s.bridge || mine.includes(s)) continue; let [f, x, z, D] = this.near(s, nd.x, nd.z); if (D > reach || D < 2) continue; for (const [e, q] of [[0, this.nodes[s.p]], [1, this.nodes[s.q]]]) if (Math.hypot(q.x - x, q.z - z) < 3.4 && q.k < 4) { f = e; x = q.x; z = q.z; D = Math.hypot(x - nd.x, z - nd.z) } if ((f === 0 ? this.nodes[s.p].k : f === 1 ? this.nodes[s.q].k : 0) > 3) continue; c.push([D, s, f, x, z]) }
+    c.sort((a, b) => a[0] - b[0]);
+    for (const [D, s, f, x, z] of c.slice(0, 6)) {
+      const a = Math.atan2(x - nd.x, z - nd.z), turn = (n, b) => this.links(n).some(t => { const o = this.nodes[t.p === n ? t.q : t.p], q = this.nodes[n]; return Math.cos(Math.atan2(o.x - q.x, o.z - q.z) - b) > .8 }); if (turn(i, a)) continue;
+      const end = f === 0 ? s.p : f === 1 ? s.q : -1; if (end >= 0 ? turn(end, a + Math.PI) : Math.abs(Math.cos(s.rect.a - a)) > .8) continue; const R = segRect(nd, { x, z }, 1.7);
+      if (this.hitsB(R, .12) || this.hearth && i && end && hit(R, this.hearth, .2) || !this.dry(nd, { x, z })) continue;
+      if (this.segs.some(t => t !== s && !mine.includes(t) && !(end >= 0 && (t.p === end || t.q === end)) && hit(R, t.rect, t.p === s.p || t.q === s.q || t.p === s.q || t.q === s.p ? 0 : 1.2))) continue;
+      const w = Math.min(this.walk(i, s.p, 70) + f * s.rect.d, this.walk(i, s.q, 70) + (1 - f) * s.rect.d); if (w < D * 2.1 + 5) continue;
+      return this.lay(i, end >= 0 ? end : this.cross(s, f, x, z), 1.7, mine[0] ? mine[0].name : s.name);
+    }
+  }
+  // a side street off the middle of a street, close to the centre first. It runs through to the next street if there is one
+  side(r) {
+    const L = this.segs.filter(s => !s.bridge && s.w > 1.5).map(s => ({ s, k: Math.hypot(s.rect.x, s.rect.z) + r() * 14 })).sort((a, b) => a.k - b.k).slice(0, 34);
+    for (const { s } of L) for (let t = 0; t < 4; t++) {
+      const f = t < 2 ? t : .25 + r() * .5, p = this.nodes[s.p], q = this.nodes[s.q], x = lerp(p.x, q.x, f), z = lerp(p.z, q.z, f), at = t < 2 ? (t ? s.q : s.p) : -1; if (at === 0 || at > 0 && this.nodes[at].k > 3) continue;
+      const a = s.rect.a + (r() < .5 ? 1 : -1) * Math.PI / 2 + (this.site.plan === 'grid' ? 0 : (r() - .5) * .3), sn = Math.sin(a), cs = Math.cos(a); if (at > 0 && this.links(at).some(o => { const n = this.nodes[o.p === at ? o.q : o.p]; return Math.cos(Math.atan2(n.x - x, n.z - z) - a) > .6 })) continue;
+      const D = 7.5 + r() * 3, e = { x: x + sn * D, z: z + cs * D, k: 0 }, R = segRect({ x, z }, e, 1.7); if (Math.hypot(e.x, e.z) > this.rad - 7 || this.hitsB(R, .2) || this.hearth && hit(R, this.hearth, .3) || !this.dry({ x, z }, e)) continue;
+      const own = o => o === s || o.p === s.p || o.q === s.q || o.p === s.q || o.q === s.p; if (this.segs.some(o => !own(o) && hit(R, o.rect, 3)) || this.segs.some(o => o !== s && own(o) && this.near(o, e.x, e.z)[3] < 5.5)) continue;
+      const i = at >= 0 ? at : this.cross(s, f, x, z), j = this.nodes.push(e) - 1, g = this.lay(i, j, 1.7, this.street(r)); g.link = 0; this.size = Math.max(this.size, Math.hypot(e.x, e.z)); this.tips.push({ n: j, a }); if (this.tips.length > 14) this.tips.shift(); this.join(j); return g;
+    }
+  }
+  // a path from the front door of something built off the street. Returns false when there's no way through
+  path(o, max) {
+    const sn = Math.sin(o.a), cs = Math.cos(o.a), c = []; for (const u of [0, -o.w / 4, o.w / 4]) { const D = { x: o.x + sn * (o.d / 2 + .75) + cs * u, z: o.z + cs * (o.d / 2 + .75) - sn * u, k: 0 }; for (const s of this.segs) { if (s.bridge) continue; const [f, x, z, L] = this.near(s, D.x, D.z); if (L < max) c.push([L, D, s, f, x, z]) } } c.sort((a, b) => a[0] - b[0]);
+    for (const [L, D, s, f, x, z] of c.slice(0, 5)) { if (L < s.w / 2 + .8) return true; if ((x - D.x) * sn + (z - D.z) * cs < L * .25) continue; const R = segRect(D, { x, z }, 1.2); if (this.hitsB(R, .08) || !this.dry(D, { x, z }, .7) || this.segs.some(t => t !== s && t.p !== s.p && t.q !== s.q && t.p !== s.q && t.q !== s.p && hit(R, t.rect, .3))) continue; const j = this.cross(s, f, x, z), i = this.nodes.push(D) - 1; this.lay(i, j, 1.2, s.name); return true }
+    return false;
+  }
+  // open ground close to a street, facing it, with a path to it
+  off(r, w, d, reach) {
+    for (let t = 0; t < 260; t++) {
+      const n = pick(r, this.nodes), g = r() * 6.283, k = 3 + r() * reach, x = n.x + Math.sin(g) * k, z = n.z + Math.cos(g) * k; if (Math.hypot(x, z) > this.rad - 3 - Math.max(w, d) / 2) continue; let b = [0, 0, 0, 1e9], bs; for (const s of this.segs) { if (s.bridge) continue; const q = this.near(s, x, z); if (q[3] < b[3]) { b = q; bs = s } } if (!bs || b[3] < d / 2) continue;
+      const o = { x, z, a: Math.atan2(b[1] - x, b[2] - z), w, d }; if (this.hearth && hit(o, this.hearth, .3) || this.hitsB(o, .15) || this.hitsS(o, .15) || this.ring && this.ring.some(g => hit(o, g, .3))) continue; let lo = 1e9, hi = -1e9; for (const c of corners(o)) { const h = this.h(c[0], c[1]); lo = Math.min(lo, h); hi = Math.max(hi, h) } if (lo < .55 || hi - lo > (w > 6 ? 4 : 2)) continue;
+      if (!this.path(o, d / 2 + reach)) continue; o.y = this.h(x, z); o.lo = lo; o.street = bs.name; return o;
     }
   }
   lot(r, w, d, spread, test) {
@@ -152,7 +206,7 @@ class Town {
     for (const { s } of order) for (let t = 0; t < 12; t++) {
       const side = r() < .5 ? 1 : -1, f = r(), p = this.nodes[s.p], q = this.nodes[s.q], a = s.rect.a + side * Math.PI / 2, off = s.w / 2 + d / 2 + .35;
       const x = lerp(p.x, q.x, f) - Math.sin(a) * off, z = lerp(p.z, q.z, f) - Math.cos(a) * off, o = { x, z, a, w, d };
-      if (Math.hypot(x, z) > RAD - 3 - Math.max(w, d) / 2) continue;
+      if (Math.hypot(x, z) > this.rad - 3 - Math.max(w, d) / 2) continue;
       if (F && hit(o, F, .3)) continue;
       if (this.hitsB(o, .12) || this.hitsS(o, .15, s)) continue;
       let lo = 1e9, hi = -1e9; for (const c of corners(o)) { const h = H(c[0], c[1]); lo = Math.min(lo, h); hi = Math.max(hi, h) } if (lo < .55 || hi - lo > (w > 6 ? 3 : 2)) continue;
@@ -162,9 +216,9 @@ class Town {
     }
   }
   open(r, w, d, reach) { // no room on a street: build on open ground nearby
-    const H = this.h; for (let t = 0; t < 160; t++) {
+    if (this.site.v2) return this.off(r, w, d, reach); const H = this.h; for (let t = 0; t < 160; t++) {
       const n = pick(r, this.nodes), g = r() * 6.283, k = 3 + r() * reach, x = n.x + Math.sin(g) * k, z = n.z + Math.cos(g) * k, o = { x, z, a: Math.atan2(n.x - x, n.z - z), w, d };
-      if (Math.hypot(x, z) > RAD - 3 - Math.max(w, d) / 2 || this.hearth && hit(o, this.hearth, .3) || this.hitsB(o, .15) || this.hitsS(o, .15)) continue; let lo = 1e9, hi = -1e9; for (const c of corners(o)) { const h = H(c[0], c[1]); lo = Math.min(lo, h); hi = Math.max(hi, h) } if (lo < .55 || hi - lo > (w > 6 ? 4 : 2)) continue;
+      if (Math.hypot(x, z) > this.rad - 3 - Math.max(w, d) / 2 || this.hearth && hit(o, this.hearth, .3) || this.hitsB(o, .15) || this.hitsS(o, .15)) continue; let lo = 1e9, hi = -1e9; for (const c of corners(o)) { const h = H(c[0], c[1]); lo = Math.min(lo, h); hi = Math.max(hi, h) } if (lo < .55 || hi - lo > (w > 6 ? 4 : 2)) continue;
       if (this.ring && this.ring.some(g => hit(o, g, .3))) continue;
       const sg = this.segs.find(s => this.nodes[s.p] === n || this.nodes[s.q] === n); o.y = H(x, z); o.lo = lo; o.street = sg ? sg.name : 'the green'; return o;
     }
@@ -180,6 +234,7 @@ class Town {
       return;
     }
     const roadP = ch === 'w' ? .55 : ch === 's' ? .45 : .32; if (r() < roadP) this.road(r);
+    if (S.v2) { let n = 0; for (let k = this.nodes.length - 1; k >= 0 && n < 1; k--) if (this.join(k)) n++ }
     if (this.age && r() < .34) this.detail(r);
     if (this.choice && --this.nextX < 0) { const X = CHOICES[this.choice].b[this.xs]; this.nextX = 16; if (X) { this.xs++; if (this.big(r, X, 'x', 20)) return } }
     if (this.age === 2 && S.ring && this.ringKind === 1 && i > this.turn + 55) { this.ring = null; return this.wall(r) }
@@ -201,7 +256,7 @@ class Town {
       this.news.push([, `The ${best.fam}s trade their hut for a cottage on ${best.street}.`, `The ${best.fam}s add an upper floor on ${best.street}.`, `The ${best.fam} house on ${best.street} is rebuilt in stone.`, `The ${best.fam}s now have the tallest house on ${best.street}.`][best.level]); return true;
     };
     if (r() < up && raise()) return;
-    const w = 2.4 + r() * 1.2, d = 2.8 + r() * 1.3, o = this.seek(r, w, d, ch === 's' ? 34 : 12, null, 4) || this.open(r, w, d, 9) || this.open(r, 2.4, 2.8, 22);
+    const w = 2.4 + r() * 1.2, d = 2.8 + r() * 1.3, o = this.seek(r, w, d, ch === 's' ? 34 : 12, null, S.v2 ? 8 : 4) || this.open(r, w, d, 9) || this.open(r, 2.4, 2.8, 22);
     if (!o) { if (!raise()) this.road(r); return }
     this.add(o, { kind: 'h', level: Math.floor(r() * Math.max(1, cap - .4)), fam: pick(r, FAM), year: this.year, v: r() }); if (this.age === 1 && i < 9) o.tent = 1; if (this.age === 2) o.level = Math.max(1, o.level);
     this.news.push(pick(r, [`The ${o.fam}s settle on ${o.street}.`, `A new roof on ${o.street}, for the ${o.fam}s.`, `The ${o.fam}s arrive with a cart and a goat.`, `${o.street} gets a new neighbour: the ${o.fam}s.`]));
@@ -224,7 +279,7 @@ class Town {
   // room for something large: on a street if it fits, else open ground, else (must) the best ground there is
   space(r, w, d, spread, must) {
     let o = this.seek(r, w, d, spread, null, w > 5 ? 5 : 2) || this.open(r, w, d, 24); if (o || !must) return o;
-    let bk = 1e9; for (let t = 0; t < 700; t++) { const g = r() * 6.283, k = 8 + r() * 42, p = { x: Math.sin(g) * k, z: Math.cos(g) * k, a: g + Math.PI, w, d }; if (this.hearth && hit(p, this.hearth, .3) || this.hitsB(p, .15) || this.hitsS(p, .15)) continue; let lo = 1e9, hi = -1e9; for (const c of corners(p)) { const h = this.h(c[0], c[1]); lo = Math.min(lo, h); hi = Math.max(hi, h) } if (lo < .3) continue; const q = (hi - lo) * 10 + k; if (q < bk) { bk = q; p.y = this.h(p.x, p.z); p.lo = lo; p.street = 'the high ground'; o = p } } return o;
+    let bk = 1e9; for (let t = 0; t < 700; t++) { const g = r() * 6.283, k = 8 + r() * (this.rad - 18), p = { x: Math.sin(g) * k, z: Math.cos(g) * k, a: g + Math.PI, w, d }; if (this.hearth && hit(p, this.hearth, .3) || this.hitsB(p, .15) || this.hitsS(p, .15)) continue; let lo = 1e9, hi = -1e9; for (const c of corners(p)) { const h = this.h(c[0], c[1]); lo = Math.min(lo, h); hi = Math.max(hi, h) } if (lo < .3) continue; const q = (hi - lo) * 10 + k; if (q < bk) { bk = q; p.y = this.h(p.x, p.z); p.lo = lo; p.street = 'the high ground'; o = p } } if (o && this.site.v2) this.path(o, 40); return o;
   }
   big(r, [id, name, w, d], kind, spread) {
     const k = kind === 'w' ? this.age || 2 : 0, o = this.plots && this.plots[k] || this.space(r, w, d, spread, kind === 'w'); if (o) { if (this.plots) this.plots[k] = null; this.add(o, { kind, id, name, year: this.year, v: r() }); if (kind === 'x') this.news.push(`The ${name.toLowerCase()} opens on ${o.street}.`) } return o;
@@ -234,9 +289,9 @@ class Town {
   step(t) { const max = this.age === 1 ? 2 : 3; if (t !== 2 && this.b.some(b => b.kind === 't' + t && (b.tier || TIER0[t]) < max)) return TUP[t]; return this.tc[t] < 6 ? String(t) : null }
   wall(r) {
     this.ringKind = this.age === 1 ? 1 : 2;
-    const N = 40, rad = Array(N).fill(15), all = this.plots ? this.b.concat(this.plots.filter(Boolean)) : this.b; for (const b of all) { if (b.kind === 't1' || b.kind === 't0') continue; const R = Math.hypot(b.x, b.z) + Math.hypot(b.w, b.d) / 2 + 1.6; if (R > 42) continue; const k = Math.round((Math.atan2(b.x, b.z) / 6.2832 + 1) * N) % N; for (const j of [-2, -1, 0, 1, 2]) rad[(k + j + N) % N] = Math.max(rad[(k + j + N) % N], R) }
+    const N = 40, rad = Array(N).fill(15), all = this.plots ? this.b.concat(this.plots.filter(Boolean)) : this.b; for (const b of all) { if (b.kind === 't1' || b.kind === 't0') continue; const R = Math.hypot(b.x, b.z) + Math.hypot(b.w, b.d) / 2 + 1.6; if (R > (this.site.v2 ? 58 : 42)) continue; const k = Math.round((Math.atan2(b.x, b.z) / 6.2832 + 1) * N) % N; for (const j of [-2, -1, 0, 1, 2]) rad[(k + j + N) % N] = Math.max(rad[(k + j + N) % N], R) }
     const sm = rad.map((v, i) => Math.max(v, (rad[(i + 1) % N] + v + rad[(i + N - 1) % N]) / 3)), P = sm.map((v, i) => ({ x: Math.sin(i / N * 6.2832) * v, z: Math.cos(i / N * 6.2832) * v }));
-    this.ring = []; for (let i = 0; i < N; i++) { const p = P[i], q = P[(i + 1) % N], R = segRect(p, q, 1); if (this.h(p.x, p.z) < .5 || this.h(q.x, q.z) < .5 || this.h(R.x, R.z) < .5 || Math.max(Math.hypot(p.x, p.z), Math.hypot(q.x, q.z)) > RAD - 3) continue; if (all.some(b => hit(R, b, .1))) continue; R.p = p; R.q = q; R.i = i; this.ring.push(R) }
+    this.ring = []; for (let i = 0; i < N; i++) { const p = P[i], q = P[(i + 1) % N], R = segRect(p, q, 1); if (this.h(p.x, p.z) < .5 || this.h(q.x, q.z) < .5 || this.h(R.x, R.z) < .5 || Math.max(Math.hypot(p.x, p.z), Math.hypot(q.x, q.z)) > this.rad - 3) continue; if (all.some(b => hit(R, b, .1))) continue; R.p = p; R.q = q; R.i = i; this.ring.push(R) }
     this.changes.push({ k: 'wall' }); this.news.push(this.ringKind === 1 ? 'A palisade goes up. The wolves are on the other side of it now.' : 'The town walls are closed. Everyone sleeps better, and pays for it.');
   }
   // buckets of nearby things, so a big town stays quick to rebuild
