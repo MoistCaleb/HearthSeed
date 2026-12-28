@@ -37,6 +37,20 @@ const TRAITS = [
   { t: 'Restless settlers', d: 'Town grows 12% bigger', grow: .12 }, { t: 'Busy crossroads', d: 'Visitors come twice as often', visit: 2 }, { t: 'Haunted ground', d: 'All trades ×0.7, stories +50%', all: .7, story: .5 }, { t: 'Land of ruins', d: 'Landmarks come sooner', marks: .65 }, { t: 'Close families', d: 'People count double', pop: 2 }
 ];
 
+// ---- ages. Towns started with these rules carry `age`; older towns don't, and everything below leaves them alone.
+// Growth letters. Frozen: 0-6 trade building, g s u w moods. Added: A founding, G great work begun, F next stage of it,
+// B the age turns, M Y K the big choice, P-V a trade's building goes up a tier.
+const WORKS = { 1: ['hearth-hall', 'Hearth-hall', 9, 12], 2: ['minster', 'Minster', 10, 16] };
+const CHOICES = {
+  M: { n: 'Market town', d: 'Every trade \u00d73', see: 'Pavilions, a guildhall and a festival green', b: [['fairground', 'Fairground', 9, 7], ['guildhall', 'Guildhall', 6, 8], ['festival-green', 'Festival green', 8, 8]] },
+  Y: { n: 'Abbey town', d: 'Stories +50% when you move on', see: 'Cloisters, a scriptorium and healing gardens', b: [['cloister', 'Cloister', 9, 9], ['scriptorium', 'Scriptorium', 5, 6], ['physic-garden', 'Physic garden', 6, 5], ['graveyard', 'Old graveyard', 6, 5]] },
+  K: { n: 'Stronghold', d: 'Great works cost 75% less, bold gambles pay double', see: 'An armoury, barracks and tall watchtowers', b: [['armoury', 'Armoury', 5, 5], ['barracks', 'Barracks', 7, 6], ['watchtower', 'Watchtower', 3, 3.2], ['drillyard', 'Training ground', 8, 6], ['banner-post', 'Town banner', 1, 1]] }
+};
+const DETAILS = [['signpost', 'Signpost', 1.4, 1.4], ['bench', 'Bench', 1.9, 1.2], ['handcart', 'Handcart', 1.3, 2.1], ['haycart', 'Hay cart', 1.7, 2.2], ['trough', 'Horse trough', 2.2, 1.4], ['flowerbed', 'Flowerbed', 1.8, 1.2], ['laundry', 'Washing line', 2.2, 1], ['notice-board', 'Notice board', 1.8, 1], ['goat', 'Somebody\'s goat', 1.5, 1.5], ['geese', 'Angry geese', 1.8, 1.8], ['well', 'Well', 2.2, 2.2], ['wood-extra', 'Timber stack', 3, 3, 0], ['farm-extra', 'Animal pen', 3, 3, 1], ['mill-extra', 'Miller\'s cart', 2, 2, 2], ['smith-extra', 'Spare anvil', 2, 2, 3], ['merchant-extra', 'Market stall', 2.4, 2.4, 4], ['mason-extra', 'Unfinished statue', 2, 2, 5], ['scholar-extra', 'Wayside shrine', 1.6, 1.6, 6]];
+const TIER0 = [1, 1, 1, 3, 1, 2, 3]; // how a trade building from before tiers is drawn
+const TNAMES = [['Woodcutters\' store', 'Charcoal burners', 'Sawmill'], ['Field', 'Granary farm', 'Farmstead'], ['Windmill', 'Bakehouse', 'Storehouse'], ['Bog iron diggings', 'Bloomery', 'Smithy'], ['Market', 'Tavern', 'Cloth hall'], ['Quarry', 'Masons\' yard', 'Masons\' hall'], ['Shrine', 'Healer\'s house', 'Chapel']];
+const TUP = 'PQRSTUV';
+
 function makeSite(seed, land, clime) {
   const r = RNG(mix(seed, 11)), P = a => pick(r, a);
   const l = P(Object.keys(LANDS)), c = P(Object.keys(CLIMES));
@@ -134,11 +148,12 @@ class Town {
     }
   }
   lot(r, w, d, spread, test) {
-    const H = this.h, order = this.segs.filter(s => !s.bridge).map(s => ({ s, k: Math.hypot(s.rect.x, s.rect.z) * (spread < 0 ? -1 : 1) + r() * (spread < 0 ? 26 : spread) })).sort((a, b) => a.k - b.k);
+    const H = this.h, F = this.hearth, order = this.segs.filter(s => !s.bridge).map(s => ({ s, k: Math.hypot(s.rect.x, s.rect.z) * (spread < 0 ? -1 : 1) + r() * (spread < 0 ? 26 : spread) })).sort((a, b) => a.k - b.k);
     for (const { s } of order) for (let t = 0; t < 12; t++) {
       const side = r() < .5 ? 1 : -1, f = r(), p = this.nodes[s.p], q = this.nodes[s.q], a = s.rect.a + side * Math.PI / 2, off = s.w / 2 + d / 2 + .35;
       const x = lerp(p.x, q.x, f) - Math.sin(a) * off, z = lerp(p.z, q.z, f) - Math.cos(a) * off, o = { x, z, a, w, d };
       if (Math.hypot(x, z) > RAD - 3 - Math.max(w, d) / 2) continue;
+      if (F && hit(o, F, .3)) continue;
       if (this.hitsB(o, .12) || this.hitsS(o, .15, s)) continue;
       let lo = 1e9, hi = -1e9; for (const c of corners(o)) { const h = H(c[0], c[1]); lo = Math.min(lo, h); hi = Math.max(hi, h) } if (lo < .55 || hi - lo > (w > 6 ? 3 : 2)) continue;
       if (test && !test(x, z)) continue;
@@ -149,7 +164,7 @@ class Town {
   open(r, w, d, reach) { // no room on a street: build on open ground nearby
     const H = this.h; for (let t = 0; t < 160; t++) {
       const n = pick(r, this.nodes), g = r() * 6.283, k = 3 + r() * reach, x = n.x + Math.sin(g) * k, z = n.z + Math.cos(g) * k, o = { x, z, a: Math.atan2(n.x - x, n.z - z), w, d };
-      if (Math.hypot(x, z) > RAD - 3 - Math.max(w, d) / 2 || this.hitsB(o, .15) || this.hitsS(o, .15)) continue; let lo = 1e9, hi = -1e9; for (const c of corners(o)) { const h = H(c[0], c[1]); lo = Math.min(lo, h); hi = Math.max(hi, h) } if (lo < .55 || hi - lo > (w > 6 ? 4 : 2)) continue;
+      if (Math.hypot(x, z) > RAD - 3 - Math.max(w, d) / 2 || this.hearth && hit(o, this.hearth, .3) || this.hitsB(o, .15) || this.hitsS(o, .15)) continue; let lo = 1e9, hi = -1e9; for (const c of corners(o)) { const h = H(c[0], c[1]); lo = Math.min(lo, h); hi = Math.max(hi, h) } if (lo < .55 || hi - lo > (w > 6 ? 4 : 2)) continue;
       if (this.ring && this.ring.some(g => hit(o, g, .3))) continue;
       const sg = this.segs.find(s => this.nodes[s.p] === n || this.nodes[s.q] === n); o.y = H(x, z); o.lo = lo; o.street = sg ? sg.name : 'the green'; return o;
     }
@@ -158,15 +173,19 @@ class Town {
   seek(r, w, d, spread, test, n = 6) { let o; for (let i = 0; i < n && !(o = this.lot(r, w, d, spread, test)); i++) this.road(r); return o }
   apply(ch) {
     const i = this.log.length, r = RNG(mix(this.site.seed, 1000 + i)); this.log += ch; const S = this.site, H = this.h; if (i % 3 === 0) this.year++;
+    if ('AGFBMYKPQRSTUV'.includes(ch)) return this.turnOf(ch, r, i);
     if (ch >= '0' && ch <= '6') {
       const t = +ch, T = TBUILD[t], o = this.seek(r, T[1], T[2], t === 1 || t === 0 ? -1 : 14, null, 4) || this.open(r, T[1], T[2], 14); this.tc[t]++;
-      if (o) { this.add(o, { kind: 't' + t, name: T[0], fam: pick(r, FAM), year: this.year, v: r() }); this.news.push([`The ${o.fam}s clear ground for a yard on ${o.street}.`, `A new field is ploughed off ${o.street}.`, `Sails turn above ${o.street} for the first time.`, `${o.fam}'s forge is lit on ${o.street}.`, `Stalls go up on ${o.street}. The noise is terrible.`, `Masons take over a corner of ${o.street}.`, `A bell rings from the new chapel on ${o.street}.`][t]) }
+      if (o) { this.add(o, { kind: 't' + t, name: T[0], fam: pick(r, FAM), year: this.year, v: r() }); if (this.age) { o.tier = t === 2 ? (this.tc[2] - 1) % 3 + 1 : this.age === 1 ? 1 : 2; o.name = TNAMES[t][o.tier - 1] } this.news.push([`The ${o.fam}s clear ground for a yard on ${o.street}.`, `A new field is ploughed off ${o.street}.`, `Sails turn above ${o.street} for the first time.`, `${o.fam}'s forge is lit on ${o.street}.`, `Stalls go up on ${o.street}. The noise is terrible.`, `Masons take over a corner of ${o.street}.`, `A bell rings from the new chapel on ${o.street}.`][t]) }
       return;
     }
     const roadP = ch === 'w' ? .55 : ch === 's' ? .45 : .32; if (r() < roadP) this.road(r);
+    if (this.age && r() < .34) this.detail(r);
+    if (this.choice && --this.nextX < 0) { const X = CHOICES[this.choice].b[this.xs]; this.nextX = 16; if (X) { this.xs++; if (this.big(r, X, 'x', 20)) return } }
+    if (this.age === 2 && S.ring && this.ringKind === 1 && i > this.turn + 55) { this.ring = null; return this.wall(r) }
     this.moods += ch === 'w' ? 1.6 : 1;
     if (S.ring && !this.ring && i >= S.ringAt) return this.wall(r);
-    if (this.moods >= this.nextMark && this.marks.length < 12) {
+    if (this.moods >= this.nextMark && this.marks.length < 12 && this.age !== 1) {
       const quick = S.traits.some(t => t.marks) ? .65 : 1, id = S.marks[this.marks.length], M = MARKS[id];
       const wet = id === 'light' || id === 'ship' ? (x, z) => { for (let a = 0; a < 6.2; a += .8) if (H(x + Math.sin(a) * 9, z + Math.cos(a) * 9) < 0) return true } : null;
       const o = (wet && this.seek(r, M[1], M[2], 30, wet, 2)) || this.seek(r, M[1], M[2], id === 'cathedral' || id === 'clock' ? 8 : 30, null, 6) || this.open(r, M[1], M[2], 22);
@@ -174,7 +193,7 @@ class Town {
       if (o) { this.add(o, { kind: 'm', id, name: 'The ' + M[0], year: this.year, v: r() }); }
       this.changes.push({ k: 'mark', id }); this.news.push(`The town has a ${M[0]}. ${o ? 'You can see it from ' + o.street + '.' : 'It stands out past the fields.'}`); return;
     }
-    const cap = Math.min(4, 1 + Math.floor(i / 38)), up = ch === 'u' ? .68 : ch === 's' ? .2 : .42;
+    const cap = this.age === 1 ? 1 : this.age ? Math.min(4, 2 + Math.floor((i - this.turn) / 34)) : Math.min(4, 1 + Math.floor(i / 38)), up = ch === 'u' ? .68 : ch === 's' ? .2 : .42;
     const raise = () => {
       let best, bk = 1e9; for (const b of this.b) if (b.kind === 'h' && b.level < cap) { const k = Math.hypot(b.x, b.z) + b.level * 9 + r() * 16; if (k < bk) { bk = k; best = b } }
       if (!best) return false; best.level++; best.v = r(); if (r() < .25) best.fam = pick(r, FAM); this.changes.push({ k: 'up', b: best });
@@ -183,20 +202,47 @@ class Town {
     if (r() < up && raise()) return;
     const w = 2.4 + r() * 1.2, d = 2.8 + r() * 1.3, o = this.seek(r, w, d, ch === 's' ? 34 : 12, null, 4) || this.open(r, w, d, 9) || this.open(r, 2.4, 2.8, 22);
     if (!o) { if (!raise()) this.road(r); return }
-    this.add(o, { kind: 'h', level: Math.floor(r() * Math.max(1, cap - .4)), fam: pick(r, FAM), year: this.year, v: r() });
+    this.add(o, { kind: 'h', level: Math.floor(r() * Math.max(1, cap - .4)), fam: pick(r, FAM), year: this.year, v: r() }); if (this.age === 1 && i < 9) o.tent = 1; if (this.age === 2) o.level = Math.max(1, o.level);
     this.news.push(pick(r, [`The ${o.fam}s settle on ${o.street}.`, `A new roof on ${o.street}, for the ${o.fam}s.`, `The ${o.fam}s arrive with a cart and a goat.`, `${o.street} gets a new neighbour: the ${o.fam}s.`]));
   }
+  // ---- the rules for ages
+  turnOf(ch, r, i) {
+    const up = TUP.indexOf(ch);
+    if (up >= 0) { // the plainest building of this trade goes up a tier
+      let best; for (const b of this.b) if (b.kind === 't' + up && (b.tier || TIER0[up]) < 3 && (!best || (b.tier || TIER0[up]) < (best.tier || TIER0[up]))) best = b;
+      if (best) { best.tier = (best.tier || TIER0[up]) + 1; const was = best.name; best.name = TNAMES[up][best.tier - 1]; this.changes.push({ k: 'up', b: best }); this.news.push(`${best.fam}'s ${was.toLowerCase()} on ${best.street} is now a ${best.name.toLowerCase()}.`.replace('a charcoal burners', 'home to the charcoal burners')) } return;
+    }
+    if (ch === 'A') { this.age = 1; this.xs = 0; this.nextX = 0; this.turn = 0; this.hearth = { x: 0, z: 0, a: this.a0, w: 3.8, d: 3.8 }; this.plots = []; // keep room for the great works from the first day
+      for (const k of [1, 2]) { const W = WORKS[k], o = this.space(r, W[2], W[3], k === 1 ? 10 : 18, 1); if (o) { this.plots[k] = o; this.file(this.gb, o, o) } }
+      this.big(r, ['camp', 'First camp', 8, 6], 'c', 10); this.news = ['A cart, three tents and a fire. It will have to do.']; return }
+    if (ch === 'G') { const W = WORKS[this.age || 2]; const o = this.big(r, W, 'w', 12); if (o) { o.stage = 0; this.work = o } if (this.age === 1 && this.site.ring && !this.ring) this.wall(r); this.news.push(`Ground is marked out for the ${W[1].toLowerCase()}${o ? ' on ' + o.street : ''}.`); return }
+    if (ch === 'F') { const o = this.work; if (o) { o.stage++; o.v2 = i; this.changes.push({ k: 'up', b: o }); this.news.push([, 'The first great posts and stones go in.', `The ${o.name.toLowerCase()} is taller than anything else here.`, 'You can see it from the fields now.', 'Only the finishing touches are left.', `The ${o.name.toLowerCase()} is finished. Nobody goes to bed.`][o.stage]) } return }
+    if (ch === 'B') { this.age = 2; this.turn = i; for (const b of this.b) { const wait = 1.5 + Math.hypot(b.x, b.z) * .22; if (b.kind === 'h' && b.level === 0) { b.level = 1; b.tent = 0; b.v = r(); this.changes.push({ k: 'up', b, wait }) } if (b.kind === 'c') { b.id = 'merchant-1'; b.name = 'Old camp market'; this.changes.push({ k: 'up', b, wait }) } } this.news.push('Street by street, the huts come down and proper houses go up.'); return }
+    this.choice = ch; this.xs = 0; this.nextX = 0; this.news.push({ M: 'Carts are already queuing. This will be a market town.', Y: 'The first monks arrive on foot. This will be an abbey town.', K: 'The masons start measuring for arrow slits. This will be a stronghold.' }[ch]);
+  }
+  // room for something large: on a street if it fits, else open ground, else (must) the best ground there is
+  space(r, w, d, spread, must) {
+    let o = this.seek(r, w, d, spread, null, w > 5 ? 5 : 2) || this.open(r, w, d, 24); if (o || !must) return o;
+    let bk = 1e9; for (let t = 0; t < 700; t++) { const g = r() * 6.283, k = 8 + r() * 42, p = { x: Math.sin(g) * k, z: Math.cos(g) * k, a: g + Math.PI, w, d }; if (this.hearth && hit(p, this.hearth, .3) || this.hitsB(p, .15) || this.hitsS(p, .15)) continue; let lo = 1e9, hi = -1e9; for (const c of corners(p)) { const h = this.h(c[0], c[1]); lo = Math.min(lo, h); hi = Math.max(hi, h) } if (lo < .3) continue; const q = (hi - lo) * 10 + k; if (q < bk) { bk = q; p.y = this.h(p.x, p.z); p.lo = lo; p.street = 'the high ground'; o = p } } return o;
+  }
+  big(r, [id, name, w, d], kind, spread) {
+    const k = kind === 'w' ? this.age || 2 : 0, o = this.plots && this.plots[k] || this.space(r, w, d, spread, kind === 'w'); if (o) { if (this.plots) this.plots[k] = null; this.add(o, { kind, id, name, year: this.year, v: r() }); if (kind === 'x') this.news.push(`The ${name.toLowerCase()} opens on ${o.street}.`) } return o;
+  }
+  detail(r) { const D = pick(r, DETAILS); if (D[4] !== undefined && !this.tc[D[4]]) return; const o = this.lot(r, D[2], D[3], 26); if (o) this.add(o, { kind: 'd', id: D[0], name: D[1], year: this.year, v: r() }) }
+  // the letter for a trade's next visible step: a better building, or another one
+  step(t) { const max = this.age === 1 ? 2 : 3; if (t !== 2 && this.b.some(b => b.kind === 't' + t && (b.tier || TIER0[t]) < max)) return TUP[t]; return this.tc[t] < 6 ? String(t) : null }
   wall(r) {
-    const N = 40, rad = Array(N).fill(15); for (const b of this.b) { if (b.kind === 't1' || b.kind === 't0') continue; const R = Math.hypot(b.x, b.z) + Math.hypot(b.w, b.d) / 2 + 1.6; if (R > 42) continue; const k = Math.round((Math.atan2(b.x, b.z) / 6.2832 + 1) * N) % N; for (const j of [-2, -1, 0, 1, 2]) rad[(k + j + N) % N] = Math.max(rad[(k + j + N) % N], R) }
+    this.ringKind = this.age === 1 ? 1 : 2;
+    const N = 40, rad = Array(N).fill(15), all = this.plots ? this.b.concat(this.plots.filter(Boolean)) : this.b; for (const b of all) { if (b.kind === 't1' || b.kind === 't0') continue; const R = Math.hypot(b.x, b.z) + Math.hypot(b.w, b.d) / 2 + 1.6; if (R > 42) continue; const k = Math.round((Math.atan2(b.x, b.z) / 6.2832 + 1) * N) % N; for (const j of [-2, -1, 0, 1, 2]) rad[(k + j + N) % N] = Math.max(rad[(k + j + N) % N], R) }
     const sm = rad.map((v, i) => Math.max(v, (rad[(i + 1) % N] + v + rad[(i + N - 1) % N]) / 3)), P = sm.map((v, i) => ({ x: Math.sin(i / N * 6.2832) * v, z: Math.cos(i / N * 6.2832) * v }));
-    this.ring = []; for (let i = 0; i < N; i++) { const p = P[i], q = P[(i + 1) % N], R = segRect(p, q, 1); if (this.h(p.x, p.z) < .5 || this.h(q.x, q.z) < .5 || this.h(R.x, R.z) < .5 || Math.max(Math.hypot(p.x, p.z), Math.hypot(q.x, q.z)) > RAD - 3) continue; if (this.b.some(b => hit(R, b, .1))) continue; R.p = p; R.q = q; R.i = i; this.ring.push(R) }
-    this.changes.push({ k: 'wall' }); this.news.push('The town walls are closed. Everyone sleeps better, and pays for it.');
+    this.ring = []; for (let i = 0; i < N; i++) { const p = P[i], q = P[(i + 1) % N], R = segRect(p, q, 1); if (this.h(p.x, p.z) < .5 || this.h(q.x, q.z) < .5 || this.h(R.x, R.z) < .5 || Math.max(Math.hypot(p.x, p.z), Math.hypot(q.x, q.z)) > RAD - 3) continue; if (all.some(b => hit(R, b, .1))) continue; R.p = p; R.q = q; R.i = i; this.ring.push(R) }
+    this.changes.push({ k: 'wall' }); this.news.push(this.ringKind === 1 ? 'A palisade goes up. The wolves are on the other side of it now.' : 'The town walls are closed. Everyone sleeps better, and pays for it.');
   }
   // buckets of nearby things, so a big town stays quick to rebuild
   cells(o, f) { const R = Math.hypot(o.w, o.d) / 2 + 1, a = Math.floor((o.x - R) / 7), b = Math.floor((o.x + R) / 7), c = Math.floor((o.z - R) / 7), d = Math.floor((o.z + R) / 7); for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) if (f(i * 64 + j)) return true; return false }
   file(map, o, v) { this.cells(o, k => { (map[k] || (map[k] = [])).push(v) }) }
   hitsB(o, m) { return this.cells(o, k => { const L = this.gb[k]; if (L) for (const b of L) if (hit(o, b, m)) return true }) }
   hitsS(o, m, but) { return this.cells(o, k => { const L = this.gs[k]; if (L) for (const s of L) if (s !== but && hit(o, s.rect, m)) return true }) }
-  people() { let n = 4; for (const b of this.b) n += b.kind === 'h' ? [3, 5, 9, 15, 26][b.level] : 2; return n }
+  people() { let n = 4; for (const b of this.b) n += b.kind === 'h' ? [3, 5, 9, 15, 26][b.level] : b.kind === 'd' ? 0 : 2; return n }
 }
-if (typeof module !== 'undefined') module.exports = { Town, makeSite, RNG, mix, hit, TRADES, MARKS };
+if (typeof module !== 'undefined') module.exports = { Town, makeSite, RNG, mix, hit, TRADES, MARKS, WORKS, CHOICES, DETAILS };
