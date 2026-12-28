@@ -35,6 +35,7 @@ class Geo { // collects coloured triangles in world space
   door(f, s, off, h) { const y = 0; this.win(f, s, y, off, .56, 1.02, h, 0) }
   chim(x, y, z, H, h) { this.box(x, y, z, .42, H, .42, h); this.box(x, y + H, z, .54, .12, .54, '#5a4d47'); const o = []; this.v(o, [x, y + H + .3, z]); this.smoke.push(o) }
 }
+V.Geo = Geo; // for the art files and the gallery
 const STONE = ['#c4bbae', '#aca396', '#d0c5b3', '#97928d'];
 
 function house(g, b, S) {

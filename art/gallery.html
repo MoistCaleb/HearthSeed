@@ -1,0 +1,28 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Hearthseed art gallery</title>
+<!-- Workbench, not part of the game. gallery.html#cottage : one piece on four sites, front, back and at game distance. -->
+<style>body{margin:0;background:#222;color:#fff;font:14px sans-serif}canvas{display:block}#t{padding:6px;white-space:pre-wrap}a{color:#fc6}</style><canvas id="c" width="1200" height="960"></canvas><div id="t"></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script><script src="../town.js"></script><script src="../view.js"></script><script src="kit.js"></script>
+<script>
+const FILES = (new URLSearchParams(location.search).get('f') || 'homes-hearth,homes-medieval,wood,farm,mill,smith,merchant,mason,scholar,walls,streets,greatworks,stronghold,abbey,landmarks-a,landmarks-b').split(',').filter(Boolean);
+const errs = []; addEventListener('error', e => errs.push(e.message || 'missing file'), true);
+const load = f => new Promise(ok => { const s = document.createElement('script'); s.src = f + '.js'; s.onload = s.onerror = ok; document.body.append(s) });
+const T = THREE, SITES = [['meadow', 7], ['snow', 21], ['gold', 35], ['heath', 52]]; let rd;
+function show(name, stage) {
+  const P = ART.list[name]; if (!P) return { name, error: 'no such piece' };
+  rd ||= new T.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); rd.setSize(1200, 960, false); rd.shadowMap.enabled = true; rd.shadowMap.type = T.PCFSoftShadowMap; rd.setScissorTest(true);
+  const out = { name, lot: null, budget: P.budget, tris: [], box: [], over: [], windows: [] };
+  SITES.forEach(([cl, seed], i) => {
+    const S = makeSite(seed, 'river', cl), r = RNG(seed * 31 + 5), [w, d] = P.size ? P.size(r) : [P.w, P.d], b = { x: 0, y: 0, z: 0, a: 0, w, d, lo: 0, v: r(), stage: stage ?? 9, level: P.level }, slope = i === 3 ? .1 : 0, H = (x, z) => x * slope; b.lo = -w / 2 * slope;
+    const g = new V.Geo(0, 0, 0, 0); ART.draw(name, g, b, S, H); out.lot = [w, d].map(v => +v.toFixed(1)); out.tris.push(g.p.length / 9 + g.w.length / 9); out.windows.push(g.w.length / 18);
+    const lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9]; for (let k = 0; k < g.p.length; k++) { if (Number.isNaN(g.p[k])) out.nan = 1; lo[k % 3] = Math.min(lo[k % 3], g.p[k]); hi[k % 3] = Math.max(hi[k % 3], g.p[k]) } out.box.push(`x ${lo[0].toFixed(1)}..${hi[0].toFixed(1)} z ${lo[2].toFixed(1)}..${hi[2].toFixed(1)} top ${hi[1].toFixed(1)}`); if (Math.max(-lo[0], hi[0]) > w / 2 + .45 || Math.max(-lo[2], hi[2]) > d / 2 + .45) out.over.push(cl);
+    const sc = new T.Scene; sc.background = new T.Color(S.clime && CLIMES[cl].sky); const C = CLIMES[cl]; const buf = (p, c) => { const q = new T.BufferGeometry; q.setAttribute('position', new T.Float32BufferAttribute(p, 3)); if (c) q.setAttribute('color', new T.Float32BufferAttribute(c, 3)); q.computeVertexNormals(); return q };
+    const m = new T.Mesh(buf(g.p, g.c), new T.MeshLambertMaterial({ vertexColors: true })); m.castShadow = m.receiveShadow = true; sc.add(m, new T.Mesh(buf(g.w), new T.MeshBasicMaterial({ color: '#46525c' })));
+    const gr = new T.Mesh(new T.PlaneGeometry(90, 90).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: C.grass[0] })); gr.rotation.z = Math.atan(slope); gr.receiveShadow = true; sc.add(gr); const rs = new T.Mesh(new T.PlaneGeometry(90, 2).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: C.road })); rs.position.set(0, .02, d / 2 + 1.35); rs.rotation.z = Math.atan(slope); sc.add(rs);
+    const e = new T.LineSegments(new T.EdgesGeometry(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2)), new T.LineBasicMaterial({ color: '#ffffff' })); e.position.y = .04; sc.add(e);
+    sc.add(new T.HemisphereLight('#e9f3ff', C.grass[0], 1.55)); const sun = new T.DirectionalLight('#fff3dc', 3); sun.position.set(30, 50, 35); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const q = sun.shadow.camera; q.left = q.bottom = -14; q.right = q.top = 14; sun.shadow.normalBias = .05; sun.shadow.bias = -.0006; sc.add(sun);
+    const top = hi[1], R = Math.max(w, d, top * .9) * 2.5 + 2.5, cam = new T.PerspectiveCamera(30, 1, .5, 600), view = (x, y, W, H2, az, pol, dist) => { rd.setViewport(x, y, W, H2); rd.setScissor(x, y, W, H2); cam.aspect = W / H2; cam.updateProjectionMatrix(); cam.position.set(Math.sin(az) * Math.sin(pol) * dist, Math.cos(pol) * dist + top * .4, Math.cos(az) * Math.sin(pol) * dist); cam.lookAt(0, top * .4, 0); rd.render(sc, cam) };
+    view(i * 300, 560, 300, 400, .6, 1.12, R); view(i * 300, 160, 300, 400, .6 + Math.PI, 1.0, R); e.visible = false; view(i * 300, 0, 300, 160, .7, .98, 75);
+  }); return out;
+}
+(async () => { for (const f of FILES) await load(f); const h = decodeURIComponent(location.hash.slice(1)).split('@'); window.READY = 1; document.getElementById('t').innerHTML = Object.keys(ART.list).map(n => `<a href="#${n}" onclick="setTimeout(()=>location.reload())">${n}</a>`).join('  '); if (h[0]) show(h[0], h[1] ? +h[1] : undefined) })();
+</script>
