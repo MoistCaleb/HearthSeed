@@ -38,14 +38,14 @@ K.framed = (g, w, y, d, H, wall, wood, { studs = 1, brace = 1, mid = 1, t = .14,
     if (studs) { const n = Math.max(1, Math.round(L / studs)); for (let i = 1; i < n; i++) { const s = -a + L * i / n; S(s, y, s, y + H) } } if (brace) for (const m of [-1, 1]) S(m * a, y + H * .5, m * (a - H * .4), y) }
 };
 // Layered gable roof sitting on walls of w × d at height y. ridge: 'z' (gable to the street) or 'x'. style: thatch, tile, slate, shingle.
-// Courses step down the slope like the civ thatch. wall: gable colour (null leaves them open); wood adds gable timbers.
+// Each course overlaps the one below it. wall: gable colour (null leaves them open); wood adds gable timbers.
 K.roof = (g, { x = 0, z = 0, y, w, d, h, ridge = 'z', style = 'thatch', color = K.C.thatch, cap, wall, wood, over = .3, gable = .22, courses }) => {
   const X = ridge === 'x', s = (X ? d : w) / 2, L = (X ? w : d) / 2, R = ROOF[style], n = courses || R.n, P = (a, b, c) => X ? [x + c, y + b, z - a] : [x + a, y + b, z + c], D = (a, b, c) => X ? [c, b, -a] : [a, b, c];
   if (wall) { g.tri(P(-s, 0, L), P(s, 0, L), P(0, h, L), wall); g.tri(P(s, 0, -L), P(-s, 0, -L), P(0, h, -L), wall) }
   if (wall && wood) K.at(g, x, 0, z, X ? Math.PI / 2 : 0, () => { for (const f of [0, 2]) { K.strip(g, f, L + .025, 0, y, 0, y + h * .9, .12, wood); K.strip(g, f, L + .025, -s * .52, y + h * .45, s * .52, y + h * .45, .12, wood) } });
   const k = Math.hypot(s, h), len = k * (s + over) / s, c = len / n, k0 = g.k;
-  for (const m of [1, -1]) { const dn = [m * s / k, -h / k], nm = [m * h / k, s / k]; for (let i = 0; i < n; i++) { const u = (i + .5) * c, v = R.t / 2 + R.lip * i; g.k = k0 * (i % 2 ? .93 : 1.03); K.block(g, P(dn[0] * u + nm[0] * v, h + dn[1] * u + nm[1] * v, 0), D(dn[0] * (c / 2 + .04), dn[1] * (c / 2 + .04), 0), D(nm[0] * R.t / 2, nm[1] * R.t / 2, 0), D(0, 0, L + gable), color) } }
-  g.k = k0; const q = style === 'thatch' ? .11 : .07; K.block(g, P(0, h + R.t * 1.15, 0), D(q, q, 0), D(-q, q, 0), D(0, 0, L + gable + .05), cap || (style === 'thatch' ? K.C.thatchDark : color)); return y + h;
+  for (const m of [1, -1]) { const dn = [m * s / k, -h / k], nm = [m * h / k, s / k]; for (let i = 0; i < n; i++) { const u = (i + .5) * c, v = R.t / 2 + R.lip * (n - 1 - i); g.k = k0 * (i % 2 ? .93 : 1.03); K.block(g, P(dn[0] * u + nm[0] * v, h + dn[1] * u + nm[1] * v, 0), D(dn[0] * (c / 2 + .04), dn[1] * (c / 2 + .04), 0), D(nm[0] * R.t / 2, nm[1] * R.t / 2, 0), D(0, 0, L + gable), color) } }
+  g.k = k0; const q = style === 'thatch' ? .11 : .07; K.block(g, P(0, h + R.t * 1.15 + R.lip * (n - 1), 0), D(q, q, 0), D(-q, q, 0), D(0, 0, L + gable + .05), cap || (style === 'thatch' ? K.C.thatchDark : color)); return y + h;
 };
 // Layered pyramid or hipped roof over w × d. For square stores, towers and porches
 K.hip = (g, { x = 0, z = 0, y, w, d, h, style = 'thatch', color = K.C.thatch, over = .35, courses, knob = 1 }) => {
@@ -70,7 +70,7 @@ K.fire = (g, x, z, s = 1, y = 0) => { for (let i = 0; i < 6; i++) { const a = i 
 K.wheel = (g, x, y, z, r = .35, alongZ = 0, h = K.C.timber) => K.log(g, x, y, z, .09, r, alongZ, h, K.C.plank, 8);
 K.cart = (g, x, z, a = 0, load) => K.at(g, x, 0, z, a, () => { g.box(0, .42, 0, .8, .1, 1.4, K.C.plank); for (const m of [-1, 1]) { g.box(m * .4, .5, 0, .06, .26, 1.4, K.C.log); K.wheel(g, m * .5, .36, -.1, .36); K.beam(g, [m * .3, .46, .7], [m * .25, .3, 1.5], .07, K.C.timber) } if (load) g.box(0, .52, 0, .7, .3, 1.2, load) });
 K.stall = (g, x, z, a, color, wood = K.C.timber, goods = ['#c8452f', '#e2a832', '#5d8a3c']) => K.at(g, x, 0, z, a, () => { g.box(0, 0, 0, 1.5, .65, .7, K.C.plank); for (const m of [-.7, .7]) for (const [n, h] of [[.45, 1.45], [-.45, 1.85]]) g.box(m, 0, n, .08, h, .08, wood); for (let i = 0; i < 4; i++) { const u = -.88 + i * .44, c = i % 2 ? K.C.cloth : color; K.block(g, [u + .22, 1.7, 0], [.22, 0, 0], [0, .03, 0], [0, -.24, .7], c, 'V') } goods.forEach((c, i) => g.box((i - (goods.length - 1) / 2) * .45, .65, 0, .34, .16, .5, c)) });
-K.tree = (g, x, z, s, colors, pine, y = 0) => { g.cyl(x, y - .3, z, .16 * s, .11 * s, 1.1 * s, 5, '#5d4431', 0); if (pine) for (let i = 0; i < 3; i++) g.cyl(x, y + (.6 + i * .7) * s, z, (1 - i * .24) * s, i === 2 ? 0 : .25 * s, 1.1 * s, 7, colors[i % colors.length]); else { g.ball(x, y + 1.7 * s, z, .95 * s, colors[0]); g.ball(x + .45 * s, y + 1.3 * s, z + .3 * s, .58 * s, colors[1 % colors.length]) } };
+K.tree = (g, x, z, s, colors, pine, y = 0) => { g.cyl(x, y - .3, z, .16 * s, .11 * s, 1.5 * s, 5, '#5d4431', 0); if (pine) for (let i = 0; i < 3; i++) g.cyl(x, y + (.6 + i * .7) * s, z, (1 - i * .24) * s, i === 2 ? 0 : .25 * s, 1.1 * s, 7, colors[i % colors.length]); else { g.ball(x, y + 1.7 * s, z, .95 * s, colors[0]); g.ball(x + .45 * s, y + 1.3 * s, z + .3 * s, .58 * s, colors[1 % colors.length]) } };
 K.plants = (g, x, z, w, d, colors, rows = 3, y = 0) => { g.box(x, y - .1, z, w, .2, d, K.C.mud); const n = Math.max(2, Math.round(w / .42)); for (let i = 0; i < rows; i++) for (let j = 0; j < n; j++) g.cyl(x - w / 2 + (j + .5) * w / n, y + .1, z - d / 2 + (i + .5) * d / rows, .16, 0, .32, 4, colors[(i + j) % colors.length]) };
 
 // ---- what each piece is given. Everything varies by site and by the building's own random numbers, never Math.random().
