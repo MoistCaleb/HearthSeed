@@ -1,7 +1,7 @@
 <!DOCTYPE html><meta charset="utf-8"><title>Hearthseed art gallery</title>
 <!-- Workbench, not part of the game. gallery.html#cottage : one piece on four sites, front, back and at game distance. -->
 <style>body{margin:0;background:#222;color:#fff;font:14px sans-serif}canvas{display:block}#t{padding:6px;white-space:pre-wrap}a{color:#fc6}</style><canvas id="c" width="1200" height="960"></canvas><div id="t"></div>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script><script src="../town.js"></script><script src="../view.js"></script><script src="kit.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script><script src="../town.js"></script><script src="../view.js"></script><script src="kit.js"></script><script src="kit2.js"></script>
 <script>
 const FILES = (new URLSearchParams(location.search).get('f') || 'homes-hearth,homes-medieval,wood,farm,mill,smith,merchant,mason,scholar,walls,streets,greatworks,stronghold,abbey,landmarks-a,landmarks-b').split(',').filter(Boolean);
 const errs = []; addEventListener('error', e => errs.push(e.message || 'missing file'), true);
