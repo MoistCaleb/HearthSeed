@@ -9,6 +9,7 @@ const mul = (v, k) => v.map(x => x * k), sum = (...v) => [0, 1, 2].map(i => v.re
 
 // Colours that don't change with the site. Site colours (wall, roof, wood, stone, thatch) come in `o`.
 K.C = { timber: '#6b4a30', log: '#8a633f', logEnd: '#c49a68', plank: '#a57d55', stone: '#b5ab9d', stoneDark: '#8a8278', thatch: '#c2a05a', thatchDark: '#94733a', earth: '#7a5a3e', mud: '#5f4632', sack: '#d8c49a', iron: '#4a4a50', soot: '#322c29', ember: '#ff8a30', flame: '#ffc84a', clay: '#b87248', leaf: '#6b8f3f', leafDark: '#4a7a3a', straw: '#dcb95e', cloth: '#f3e8d2', slate: '#5f6b78', pale: '#f1e8d7', glass: '#5a6b76', gold: '#e0b64f', water: '#3f8f98' };
+const SNOW = '#eef3f6';
 const ROOF = { thatch: { t: .2, n: 3, lip: .05 }, tile: { t: .09, n: 4, lip: .04 }, slate: { t: .07, n: 4, lip: .03 }, shingle: { t: .1, n: 3, lip: .04 } };
 
 // Draw something at an offset and turned: K.at(g, x, y, z, angle, () => { ... })
@@ -39,22 +40,22 @@ K.framed = (g, w, y, d, H, wall, wood, { studs = 1, brace = 1, mid = 1, t = .14,
 };
 // Layered gable roof sitting on walls of w × d at height y. ridge: 'z' (gable to the street) or 'x'. style: thatch, tile, slate, shingle.
 // Each course overlaps the one below it. wall: gable colour (null leaves them open); wood adds gable timbers.
-K.roof = (g, { x = 0, z = 0, y, w, d, h, ridge = 'z', style = 'thatch', color = K.C.thatch, cap, wall, wood, over = .3, gable = .22, courses }) => {
+K.roof = (g, { x = 0, z = 0, y, w, d, h, ridge = 'z', style = 'thatch', color: tone = K.C.thatch, cap, wall, wood, over = .3, gable = .22, courses }) => {
   const X = ridge === 'x', s = (X ? d : w) / 2, L = (X ? w : d) / 2, R = ROOF[style], n = courses || R.n, P = (a, b, c) => X ? [x + c, y + b, z - a] : [x + a, y + b, z + c], D = (a, b, c) => X ? [c, b, -a] : [a, b, c];
   if (wall) { g.tri(P(-s, 0, L), P(s, 0, L), P(0, h, L), wall); g.tri(P(s, 0, -L), P(-s, 0, -L), P(0, h, -L), wall) }
   if (wall && wood) K.at(g, x, 0, z, X ? Math.PI / 2 : 0, () => { for (const f of [0, 2]) { K.strip(g, f, L + .025, 0, y, 0, y + h * .9, .12, wood); K.strip(g, f, L + .025, -s * .52, y + h * .45, s * .52, y + h * .45, .12, wood) } });
   const k = Math.hypot(s, h), len = k * (s + over) / s, c = len / n, k0 = g.k;
-  for (const m of [1, -1]) { const dn = [m * s / k, -h / k], nm = [m * h / k, s / k]; for (let i = 0; i < n; i++) { const u = (i + .5) * c, v = R.t / 2 + R.lip * (n - 1 - i); g.k = k0 * (i % 2 ? .93 : 1.03); K.block(g, P(dn[0] * u + nm[0] * v, h + dn[1] * u + nm[1] * v, 0), D(dn[0] * (c / 2 + .04), dn[1] * (c / 2 + .04), 0), D(nm[0] * R.t / 2, nm[1] * R.t / 2, 0), D(0, 0, L + gable), color) } }
-  g.k = k0; const q = style === 'thatch' ? .11 : .07; K.block(g, P(0, h + R.t * 1.15 + R.lip * (n - 1), 0), D(q, q, 0), D(-q, q, 0), D(0, 0, L + gable + .05), cap || (style === 'thatch' ? K.C.thatchDark : color)); return y + h;
+  for (const m of [1, -1]) { const dn = [m * s / k, -h / k], nm = [m * h / k, s / k]; for (let i = 0; i < n; i++) { const u = (i + .5) * c, v = R.t / 2 + R.lip * (n - 1 - i); g.k = k0 * (i % 2 ? .93 : 1.03); const color = K.snow && i < n / 2 ? SNOW : tone; K.block(g, P(dn[0] * u + nm[0] * v, h + dn[1] * u + nm[1] * v, 0), D(dn[0] * (c / 2 + .04), dn[1] * (c / 2 + .04), 0), D(nm[0] * R.t / 2, nm[1] * R.t / 2, 0), D(0, 0, L + gable), color) } }
+  g.k = k0; const q = style === 'thatch' ? .11 : .07; K.block(g, P(0, h + R.t * 1.15 + R.lip * (n - 1), 0), D(q, q, 0), D(-q, q, 0), D(0, 0, L + gable + .05), K.snow ? SNOW : cap || (style === 'thatch' ? K.C.thatchDark : tone)); return y + h;
 };
 // Layered pyramid or hipped roof over w × d. For square stores, towers and porches
-K.hip = (g, { x = 0, z = 0, y, w, d, h, style = 'thatch', color = K.C.thatch, over = .35, courses, knob = 1 }) => {
+K.hip = (g, { x = 0, z = 0, y, w, d, h, style = 'thatch', color: tone = K.C.thatch, over = .35, courses, knob = 1 }) => {
   const R = ROOF[style], n = courses || R.n, k0 = g.k, W = w / 2 + over, D = d / 2 + over, m = Math.min(W, D), r = (f, e = 0) => { const a = W - m * f + e, b = D - m * f + e; return [[-a, b], [a, b], [a, -b], [-a, -b]].map(p => [p[0] + x, p[1] + z]) }, y0 = y - over * h / m * .6;
-  for (let i = 0; i < n; i++) { const a = r(i / n, R.lip * 1.5), b = r((i + 1) / n), ya = y0 + (h + y - y0) * i / n, yb = y0 + (h + y - y0) * (i + 1) / n + R.t * .5; g.k = k0 * (i % 2 ? .93 : 1.03); for (let j = 0; j < 4; j++) { const p = a[j], q = a[(j + 1) % 4], s = b[(j + 1) % 4], t = b[j]; g.quad([p[0], ya, p[1]], [q[0], ya, q[1]], [q[0], ya + R.t, q[1]], [p[0], ya + R.t, p[1]], color); g.quad([p[0], ya + R.t, p[1]], [q[0], ya + R.t, q[1]], [s[0], yb + R.t * .5, s[1]], [t[0], yb + R.t * .5, t[1]], color) } }
-  g.k = k0; if (knob) g.box(x, y + h, z, .22, .35, .22, style === 'thatch' ? K.C.thatchDark : color);
+  for (let i = 0; i < n; i++) { const a = r(i / n, R.lip * 1.5), b = r((i + 1) / n), ya = y0 + (h + y - y0) * i / n, yb = y0 + (h + y - y0) * (i + 1) / n + R.t * .5, color = K.snow && i >= n / 2 ? SNOW : tone; g.k = k0 * (i % 2 ? .93 : 1.03); for (let j = 0; j < 4; j++) { const p = a[j], q = a[(j + 1) % 4], s = b[(j + 1) % 4], t = b[j]; g.quad([p[0], ya, p[1]], [q[0], ya, q[1]], [q[0], ya + R.t, q[1]], [p[0], ya + R.t, p[1]], color); g.quad([p[0], ya + R.t, p[1]], [q[0], ya + R.t, q[1]], [s[0], yb + R.t * .5, s[1]], [t[0], yb + R.t * .5, t[1]], color) } }
+  g.k = k0; if (knob) g.box(x, y + h, z, .22, .35, .22, style === 'thatch' ? K.C.thatchDark : tone);
 };
 // Layered cone, for round huts and turrets
-K.cone = (g, { x = 0, z = 0, y, r, h, n = 9, style = 'thatch', color = K.C.thatch, courses = 3 }) => { const R = ROOF[style], k0 = g.k; for (let i = 0; i < courses; i++) { const a = r * (1 - i / courses), b = r * (1 - (i + 1) / courses); g.k = k0 * (i % 2 ? .93 : 1.03); const ya = y + h * i / courses; g.cyl(x, ya, z, a + R.lip, a + R.lip, R.t * .6, n, color, 0); g.cyl(x, ya + R.t * .6, z, a + R.lip, i === courses - 1 ? 0 : b, h / courses, n, color, 0) } g.k = k0 };
+K.cone = (g, { x = 0, z = 0, y, r, h, n = 9, style = 'thatch', color: tone = K.C.thatch, courses = 3 }) => { const R = ROOF[style], k0 = g.k; for (let i = 0; i < courses; i++) { const a = r * (1 - i / courses), b = r * (1 - (i + 1) / courses); g.k = k0 * (i % 2 ? .93 : 1.03); const ya = y + h * i / courses, color = K.snow && i >= courses / 2 ? SNOW : tone; g.cyl(x, ya, z, a + R.lip, a + R.lip, R.t * .6, n, color, 0); g.cyl(x, ya + R.t * .6, z, a + R.lip, i === courses - 1 ? 0 : b, h / courses, n, color, 0) } g.k = k0 };
 // Stone chimney with a cap; smokes. y0: where it starts, top: where it ends
 K.chimney = (g, x, z, y0, top, h = K.C.stone, w = .46) => { g.box(x, y0, z, w, top - y0, w, h); g.box(x, top, z, w + .14, .12, w + .14, K.C.stoneDark); K.smoke(g, x, top + .3, z) };
 K.smoke = (g, x, y, z) => { const a = []; g.v(a, [x, y, z]); g.smoke.push(a) };
@@ -75,7 +76,12 @@ K.plants = (g, x, z, w, d, colors, rows = 3, y = 0) => { g.box(x, y - .1, z, w, 
 
 // ---- what each piece is given. Everything varies by site and by the building's own random numbers, never Math.random().
 const STYLE = { meadow: ['thatch', 'tile'], autumn: ['shingle', 'thatch'], snow: ['shingle', 'slate'], heath: ['thatch', 'slate'], gold: ['tile', 'tile'], fen: ['thatch', 'shingle'] };
+// Green roofs vanish into green country, so those sites roof in their second colour, or red tile
+const seen = new WeakMap, site = S => { let q = seen.get(S); if (!q) { const green = a => a[0] === '#64793f'; q = green(S.roofs) && ['meadow', 'fen', 'autumn'].includes(S.clime) ? { ...S, roofs: green(S.roofs2) ? ['#b04a30', '#c45f3a', '#963d2c'] : S.roofs2 } : S; seen.set(S, q) } return q };
+// These came out taller than their importance; drawn a little squatter
+const SQUASH = { guildhall: .84, 'mark-clock': .8, 'mark-cathedral': .9 };
 ART.ctx = (b, S, H) => {
+  S = site(S); K.snow = S.clime === 'snow';
   const r = RNG(Math.floor(b.v * 1e9)), st = STYLE[S.clime], base = b.lo - b.y - .8, ca = Math.cos(b.a), sa = Math.sin(b.a);
   const tint = pick(r, S.roofs), thatch = pick(r, S.clime === 'snow' ? ['#c9b68a', '#b8a67e'] : S.clime === 'fen' ? ['#a89556', '#97874e'] : ['#c2a05a', '#b08e4c', '#cfae68']), of = s => s === 'thatch' ? thatch : s === 'shingle' ? pick(r, ['#8f6d4c', '#7d5f44']) : s === 'slate' ? pick(r, ['#5f6b78', '#6d7682']) : tint;
   // rural roof (thatch or the local cheap roof) and town roof (tile, slate or shingle in the site's colours)
@@ -84,5 +90,8 @@ ART.ctx = (b, S, H) => {
 };
 // Register a piece: name, footprint, triangle budget, draw(g, o). Optional: age, size(r) for lots that vary, stages for things built up in steps
 ART.add = (name, p) => { ART.list[name] = { name, ...p } };
-ART.draw = (name, g, b, S, H) => ART.list[name].draw(g, ART.ctx(b, S, H));
+ART.draw = (name, g, b, S, H) => {
+  const n = [g.p.length, g.w.length, g.f.length, g.smoke.length], y = g.y; ART.list[name].draw(g, ART.ctx(b, S, H)); K.snow = false; const q = SQUASH[name];
+  if (q) { const f = v => v > y ? y + (v - y) * q : v; [g.p, g.w, g.f].forEach((a, i) => { for (let j = n[i] + 1; j < a.length; j += 3) a[j] = f(a[j]) }); for (let i = n[3]; i < g.smoke.length; i++) g.smoke[i][1] = f(g.smoke[i][1]) }
+};
 }

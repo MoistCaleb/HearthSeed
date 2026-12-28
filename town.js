@@ -193,8 +193,9 @@ class Town {
       if (o) { this.add(o, { kind: 'm', id, name: 'The ' + M[0], year: this.year, v: r() }); }
       this.changes.push({ k: 'mark', id }); this.news.push(`The town has a ${M[0]}. ${o ? 'You can see it from ' + o.street + '.' : 'It stands out past the fields.'}`); return;
     }
-    const cap = this.age === 1 ? 1 : this.age ? Math.min(4, 2 + Math.floor((i - this.turn) / 34)) : Math.min(4, 1 + Math.floor(i / 38)), up = ch === 'u' ? .68 : ch === 's' ? .2 : .42;
+    const cap = this.age === 1 ? 0 : this.age ? Math.min(4, 2 + Math.floor((i - this.turn) / 34)) : Math.min(4, 1 + Math.floor(i / 38)), up = ch === 'u' ? .68 : ch === 's' ? .2 : .42;
     const raise = () => {
+      if (this.age === 1) { const t = this.b.find(b => b.tent); if (!t) return false; t.tent = 0; t.v = r(); this.changes.push({ k: 'up', b: t }); this.news.push(`The ${t.fam}s swap their tent for a proper hut.`); return true }
       let best, bk = 1e9; for (const b of this.b) if (b.kind === 'h' && b.level < cap) { const k = Math.hypot(b.x, b.z) + b.level * 9 + r() * 16; if (k < bk) { bk = k; best = b } }
       if (!best) return false; best.level++; best.v = r(); if (r() < .25) best.fam = pick(r, FAM); this.changes.push({ k: 'up', b: best });
       this.news.push([, `The ${best.fam}s trade their hut for a cottage on ${best.street}.`, `The ${best.fam}s add an upper floor on ${best.street}.`, `The ${best.fam} house on ${best.street} is rebuilt in stone.`, `The ${best.fam}s now have the tallest house on ${best.street}.`][best.level]); return true;
