@@ -86,7 +86,7 @@ function makeSite(seed, land, clime, v) {
   const l = P(Object.keys(LANDS)), c = P(Object.keys(CLIMES));
   const tr = shuffle(r, TRAITS).slice(0, 2);
   return {
-    v2: v > 1, v3: v > 2, rad: v > 1 ? WIDE : RAD, seed, land: land || l, clime: clime || c, plan: P(Object.keys(PLANS)), name: P(N1) + P(N2), traits: tr, ang: r() * 6.283, p1: r() * 6.283, p2: r() * 6.283,
+    v2: v > 1, v3: v > 2, v4: v > 3, rad: v > 1 ? WIDE : RAD, seed, land: land || l, clime: clime || c, plan: P(Object.keys(PLANS)), name: P(N1) + P(N2), traits: tr, ang: r() * 6.283, p1: r() * 6.283, p2: r() * 6.283,
     walls: P(WALLS), roofs: P(ROOFS), roofs2: P(ROOFS), wood: P(WOODS), pitch: .75 + r() * .6, storey: 1.45 + r() * .4, front: r() < .5, round: r() < .45, stepped: r() < .4, turrets: r() < .45, beams: r() < .7,
     ring: r() < .6, ringAt: 95 + Math.floor(r() * 50), hilly: .5 + r(), marks: shuffle(r, Object.keys(MARKS)), stone: P(['#b9b1a4', '#a9a49f', '#c9b593', '#9b9aa3', '#cda98a'])
   };
@@ -150,6 +150,7 @@ class Town {
     this.nodes.forEach((p, n) => { if (p.k > 3 || !this.segs.some(s => s.p === n || s.q === n)) return; const d0 = Math.hypot(p.x, p.z); for (let i = 0; i < 16; i++) { const a = off + i * .3927; for (const L of [6, 9, 12]) { const x = p.x + Math.sin(a) * L, z = p.z + Math.cos(a) * L, d = Math.hypot(x, z), k = Math.min(d - d0, 6) - L * .3 - d * .08; if (k <= bk || d > this.rad - 8 || H(x, z) < .75 || H(p.x + Math.sin(a) * L / 2, p.z + Math.cos(a) * L / 2) < .6 || Math.abs(H(x, z) - H(p.x, p.z)) / L > .5) continue; const q = { x, z, k: 0 }, R = segRect(p, q, 1.7); let gone = []; if (!this.clearSeg(R, n)) { if (this.hearth && hit(R, this.hearth, .3)) continue; const F = new Set; let bad = 0; this.cells(R, c => { for (const b of this.gb[c] || []) if (hit(R, b, .3)) { if (b.kind !== 'h' && b.kind !== 'd' || b.old) return bad = 1; F.add(b) } return F.size > 2 }); if (bad || F.size > 2 || !F.size || k - F.size * 5 <= bk || (this.plots || []).some(p => p && hit(R, p, .3)) || this.ring && this.ring.some(g => hit(R, g, .3)) || this.segs.some(s => s.p !== n && s.q !== n && hit(R, s.rect, 1.7))) continue; gone = [...F] } bk = k - gone.length * 5; best = { n, q, R, a, gone } } } });
     if (!best) return; const { n, q, R, a, gone } = best; for (const b of gone) this.raze(b); this.nodes.push(q); const to = this.nodes.length - 1, seg = { p: n, q: to, w: 1.7, bridge: false, rect: R, name: this.street(r) }; this.segs.push(seg); this.file(this.gs, R, seg); this.nodes[n].k++; q.k++; this.tips.push({ n: to, a }); this.size = Math.max(this.size, Math.hypot(q.x, q.z)); this.changes.push({ k: 'road', seg }); if (this.site.v2) this.join(to); return seg;
   }
+  fan(n, a) { return this.segs.some(s => { if (s.p !== n && s.q !== n) return false; const p = this.nodes[n], q = this.nodes[s.p === n ? s.q : s.p]; return Math.cos(Math.atan2(q.x - p.x, q.z - p.z) - a) > (s.bridge ? .6 : .9) }) }
   clearSeg(R, from) {
     if (this.hitsB(R, .3)) return false;
     for (const s of this.segs) if (s.p !== from && s.q !== from && hit(R, s.rect, 1.7)) return false;
@@ -174,9 +175,12 @@ class Town {
         let k = L; while (k < 27 && (H(p.x + Math.sin(a) * k, p.z + Math.cos(a) * k) < .75)) k += 1.5; k += 1.5; x = p.x + Math.sin(a) * k; z = p.z + Math.cos(a) * k;
         if (k > 27 || Math.hypot(x, z) > this.rad - 6 || H(x, z) < .7) { drop(); continue } bridge = true;
       } else if (Math.abs(H(x, z) - H(p.x, p.z)) / L > .5) { drop(); continue }
+      // two bridges never leave the same corner side by side
+      if (S.v4 && bridge && this.fan(tip.n, Math.atan2(x - p.x, z - p.z))) { drop(); continue }
       // join a nearby crossroads instead of stopping short of it
       let to = -1; for (let i = 0; i < this.nodes.length; i++) { const q = this.nodes[i]; if (i !== tip.n && q.k < 4 && Math.hypot(q.x - x, q.z - z) < 3.6 && Math.hypot(q.x - p.x, q.z - p.z) > 3.5 && !this.segs.some(s => (s.p === i && s.q === tip.n) || (s.q === i && s.p === tip.n))) { to = i; break } }
       const q = to >= 0 ? this.nodes[to] : { x, z, k: 0 }, w = bridge ? 2.2 : tip.main ? 2.3 : 1.7, R = segRect(p, q, w);
+      if (S.v4 && bridge && to >= 0 && (this.fan(tip.n, Math.atan2(q.x - p.x, q.z - p.z)) || this.fan(to, Math.atan2(p.x - q.x, p.z - q.z)))) continue;
       if (to >= 0) { let ok = true; for (const b of this.b) if (hit(R, b, .3)) { ok = false; break } if (ok) for (const s of this.segs) if (s.p !== tip.n && s.q !== tip.n && s.p !== to && s.q !== to && hit(R, s.rect, 1.5)) { ok = false; break } if (!ok) continue }
       else if (!this.clearSeg(R, tip.n)) { drop(); continue }
       if (to < 0) { this.nodes.push(q); to = this.nodes.length - 1 }

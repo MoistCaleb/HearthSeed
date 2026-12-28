@@ -59,7 +59,8 @@ Pushing to `main` puts the game on https://moistcaleb.github.io/HearthSeed/ (`.g
 
 - Towns are rebuilt from `seed + log`, one letter per growth step. Letters in use are frozen; new behaviour needs a new letter. Changing random calls or placement in `town.js` changes every saved town.
 - Never use `Math.random()` in `town.js`; use the step's own `RNG`.
-- New towns have `run.map: 3`: the rules of 2, plus `escape()`, which gets boxed-in towns growing again.
+- New towns have `run.map: 4`: the rules of 3, but two bridges never leave one corner side by side (`fan()`). `pairs()` in `view.js` tidies such bridges in older towns without moving anything.
+- `run.map: 3`: the rules of 2, plus `escape()`, which gets boxed-in towns growing again.
 - Towns since the roads update have `run.map: 2` or more (site `v2`): radius 76 instead of 60 (`town.rad`), side streets, joined-up streets, paths to doors. Towns without it must keep the old rules, so guard any change with `S.v2`.
 - Saves are in localStorage under `hearthseed-1`. Old saves must keep loading: keep `v: 1` and add new fields with defaults in `mend()`.
 - Finished buildings are merged into 12 batches for speed. Don't leave one mesh per building.
