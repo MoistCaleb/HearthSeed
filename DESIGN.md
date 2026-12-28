@@ -25,8 +25,8 @@ You light a fire at an empty crossroads. A town builds itself around it, and ove
 |---|---|---|---|
 | 1. Hearth | tents, huts, fields, a palisade | hiring crews | first minute |
 | 2. Medieval | cottages, mill, chapel, stone walls | evolving buildings, landmarks, moving on | day 1 |
-| 3. Renaissance | tall stone houses, harbour, university | research | week 1 |
-| 4. Industrial | factories, rail, smokestacks | production lines, the kingdom | weeks 2 to 3 |
+| 3. Renaissance | tall stone houses, harbour, university | research, voyages | week 1 |
+| 4. Industrial | factories, rail, smokestacks | the railway, the kingdom | weeks 2 to 3 |
 | 5. Electric | street lights, trams, first towers | the power grid | month 2 |
 | 6. Modern | skyscrapers, highways, airport | districts | month 3 |
 | 7. Space | launchpad, tracking dishes, an elevator to orbit | launching, new planets | month 4 or later |
@@ -86,7 +86,8 @@ You never see more than about eight rows.
 All of these are optional to optimise. Ignoring one makes you slower, never stuck.
 
 - **Research (Renaissance).** A small tree. One project runs at a time, and keeps running while you're away. Branches exclude each other within a town, so towns differ.
-- **Production lines (Industrial).** Coal, iron and cloth feed factories. The scarcest one limits output, and a single slider moves workers between them.
+- **Voyages (Renaissance)** [DECIDED]. Ships (caravans where there is no water) leave for 20 minutes up to overnight in real time and always come home. They bring discoveries: a permanent boost for that town, and a thing you can see on the map. Every find goes in a logbook that survives moving on, and finished sets pay a lasting bonus.
+- **The railway (Industrial)** [DECIDED, replaces production lines]. You choose which trades get a station, and in what order. Connected trades boost each other, trains are seen carrying the goods, and each arrival pays coin. Later, lines reach the old towns in the atlas and become the kingdom. The floating camera can ride a train.
 - **Power grid (Electric).** Plants make power; trams, lights and factories use it. Spare power boosts everything. A shortage slows growth but breaks nothing.
 - **Districts (Modern).** Parts of town become finance, tech, industry or culture. Neighbouring districts affect each other, and the random street plan makes each city a different puzzle.
 - **Launch (Space).** Build a rocket in stages: engines, hull, crew, fuel. Finishing it opens the third reset.
@@ -215,8 +216,8 @@ Each step is playable, on a branch, with each change committed separately.
 3. **Civ art.** Homes first, then the seven trades and their tiers, then walls and details. Speed check on your phone.
 4. **Ages 1 and 2 complete.** The camp start, hearth, first great work, first big choice, the age-turning show.
 5. **Stop and play.** You play it for a few days. If it isn't hard to put down, we fix that before adding anything.
-6. **Renaissance,** with research and bigger numbers.
-7. **Industrial,** with production lines and the kingdom.
+6. **Renaissance,** with research and voyages.
+7. **Industrial,** with the railway and the kingdom.
 8. **Electric,** then **Modern,** then **Space** with the first new planet.
 
 ## 13. What could go wrong
