@@ -29,12 +29,15 @@ small{font-size:14.5px;display:block;opacity:.85}p{margin:0}
 @keyframes up{from{transform:translateY(10px);opacity:0}}
 #visit{background:var(--ac);color:#2b2016;font-weight:800;height:46px;padding:0 18px;border-radius:14px 4px;animation:up .5s}
 #offer{pointer-events:auto;background:var(--s);color:var(--ink);padding:14px 16px 16px;border-radius:4px 16px;width:min(100%,420px);display:grid;gap:6px}#offer b{font-size:19px}
+#stoke{position:absolute;right:16px;bottom:64px;width:76px;height:76px;border-radius:50%;padding:8px 0 0;font-weight:800;font-size:14px;line-height:1.05;color:#2b2016;background:conic-gradient(#ff7a22 var(--h,0%),#ffe3a8 0);display:grid;justify-items:center;align-content:center;isolation:isolate}
+#stoke::before{content:'';position:absolute;inset:6px;border-radius:50%;background:var(--ac);z-index:-1}#stoke svg{width:30px;height:30px;fill:#c8401c}#stoke:active{transform:scale(.93)}#stoke.fest{animation:beat .6s infinite alternate}
+@keyframes beat{to{transform:scale(1.08)}}
 #tip{position:absolute;transform:translate(-50%,-100%);background:var(--ink);color:#2b2520;padding:7px 12px;border-radius:4px 12px;font-size:15px;line-height:1.25;width:max-content;max-width:190px;pointer-events:none}#tip b{display:block;font-size:17px}
 #wait{position:absolute;inset:0;display:grid;place-items:center;background:#9fd0c8;color:#1d4640}#wait h1{font-size:46px}
 </style>
 <div id="scene"><canvas id="c" aria-label="Your town, seen from above"></canvas>
 <div id="hud"><div id="top"><div id="plate"><h1 id="name">Hearthseed</h1><div id="coin">0</div><small id="rate"></small><small id="ppl"></small></div><button id="look">Look around</button></div>
-<div id="foot"><button id="visit" hidden></button><div id="offer" hidden></div><div id="line" role="status"></div></div></div><div id="tip" hidden></div><div id="wait"><h1>Finding a crossroads</h1></div></div>
+<button id="stoke"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2.5-7 1 1 2 2 2 3.5C12 9 12.5 6 12 2z"/></svg><span id="stokeT">Stoke</span></button><div id="foot"><button id="visit" hidden></button><div id="offer" hidden></div><div id="line" role="status"></div></div></div><div id="tip" hidden></div><div id="wait"><h1>Finding a crossroads</h1></div></div>
 <style>
 #sheet{flex:0 0 47%;display:flex;flex-direction:column;background:var(--s);transition:background .8s}
 .look #sheet{flex-basis:54px}.look #panel{display:none}
@@ -47,9 +50,13 @@ ul{list-style:none;margin:0;padding:0}.dim{opacity:.8}
 .trades li,.ups li{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--s2)}
 .trades b,.ups b{font-size:18.5px}.n{float:right;font-weight:800;font-variant-numeric:tabular-nums;font-size:18.5px}
 .buy{background:var(--ac);color:#2b2016;font-weight:800;min-width:106px;min-height:46px;padding:4px 12px;border-radius:4px 13px;font-variant-numeric:tabular-nums;line-height:1.1}.buy small{font-size:14px}
-.buy:disabled,.wide:disabled{background:var(--s2);color:var(--ink);opacity:.75}.buy:active:enabled,.wide:active:enabled{transform:translateY(2px)}
+.buy:disabled,.wide:disabled{background:var(--s2);color:var(--ink);opacity:.75}.work .wide:disabled{background:var(--s)}.buy:active:enabled,.wide:active:enabled{transform:translateY(2px)}
 .pips{display:block;height:6px;margin-top:6px;border-radius:3px;background:linear-gradient(90deg,var(--ac) calc(var(--n)*10%),var(--s2) 0)}
-.hint{padding:12px 0 0}.wide{width:100%;min-height:48px;margin-top:12px;padding:6px 12px;font-weight:800;border-radius:4px 15px;background:var(--ac);color:#2b2016}.ghost{background:var(--s2);color:var(--ink)}
+.buy span{display:block}.buy small{opacity:.9}
+.work{background:var(--s2);border-radius:4px 16px;padding:12px 14px 14px;margin:0 0 8px;display:grid;gap:7px}.work>b{font:700 24px/1.05 'Grenze Gotisch',serif}.work .wide{margin-top:2px}
+.stages{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}.stages i{height:9px;border-radius:3px;background:var(--s)}.stages .on{background:var(--ac)}
+.pick{text-align:left;padding:10px 13px 11px;border-radius:4px 14px;background:var(--ac);color:#2b2016;display:grid;gap:1px}.pick b{font-size:19px}.pick span{font-weight:700}.pick:active{transform:translateY(2px)}
+dt small{font-weight:500}.hint{padding:12px 0 0}.wide{width:100%;min-height:48px;margin-top:12px;padding:6px 12px;font-weight:800;border-radius:4px 15px;background:var(--ac);color:#2b2016}.ghost{background:var(--s2);color:var(--ink)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .moods{display:grid;grid-template-columns:1fr 1fr;gap:8px}.moods button{background:var(--s2);text-align:left;padding:10px 12px;border-radius:4px 13px;display:flex;flex-direction:column}.moods [aria-pressed=true]{background:var(--ac);color:#2b2016}
 dl{margin:8px 0}dl div{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px solid var(--s2)}dt{font-weight:700}dt::first-letter{text-transform:uppercase}dd{margin:0;text-align:right;color:var(--ac);font-weight:700}
