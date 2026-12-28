@@ -29,8 +29,9 @@ small{font-size:14.5px;display:block;opacity:.85}p{margin:0}
 @keyframes up{from{transform:translateY(10px);opacity:0}}
 #visit{background:var(--ac);color:#2b2016;font-weight:800;height:46px;padding:0 18px;border-radius:14px 4px;animation:up .5s}
 #offer{pointer-events:auto;background:var(--s);color:var(--ink);padding:14px 16px 16px;border-radius:4px 16px;width:min(100%,420px);display:grid;gap:6px}#offer b{font-size:19px}
-#stoke{position:absolute;right:16px;bottom:64px;width:76px;height:76px;border-radius:50%;padding:8px 0 0;font-weight:800;font-size:14px;line-height:1.05;color:#2b2016;background:conic-gradient(#ff7a22 var(--h,0%),#ffe3a8 0);display:grid;justify-items:center;align-content:center;isolation:isolate}
-#stoke::before{content:'';position:absolute;inset:6px;border-radius:50%;background:var(--ac);z-index:-1}#stoke svg{width:30px;height:30px;fill:#c8401c}#stoke:active{transform:scale(.93)}#stoke.fest{animation:beat .6s infinite alternate}
+#stoke[hidden],#hud:has(#offer:not([hidden])) #stoke{display:none}
+#stoke{position:absolute;right:16px;bottom:80px;width:76px;height:76px;border-radius:50%;padding:8px 0 0;font-weight:800;font-size:14px;line-height:1.05;color:#2b2016;background:conic-gradient(#ff7a22 var(--h,0%),#ffe3a8 0);display:grid;justify-items:center;align-content:center;isolation:isolate}
+#stoke::before{content:'';position:absolute;inset:6px;border-radius:50%;background:var(--ac);z-index:-1}#stoke svg{width:30px;height:30px;fill:#c8401c}#stoke.fest svg{width:22px;height:22px}#stoke.fest span{font-size:12px;width:56px;text-align:center}#stoke:active{transform:scale(.93)}#stoke.fest{animation:beat .6s infinite alternate}
 @keyframes beat{to{transform:scale(1.08)}}
 #tip{position:absolute;transform:translate(-50%,-100%);background:var(--ink);color:#2b2520;padding:7px 12px;border-radius:4px 12px;font-size:15px;line-height:1.25;width:max-content;max-width:190px;pointer-events:none}#tip b{display:block;font-size:17px}
 #wait{position:absolute;inset:0;display:grid;place-items:center;background:#9fd0c8;color:#1d4640}#wait h1{font-size:46px}

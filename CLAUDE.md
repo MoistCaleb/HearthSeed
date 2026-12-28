@@ -10,33 +10,24 @@ An idle incremental game, phone first (iPhone, portrait, touch). The player runs
 - He loves the building art from his earlier civ builder game ("they look awesome"). That game itself didn't come out how he wanted, so take the art from it, not the game design.
 - He has played Antimatter Dimensions to the end and is deep into Revolution Idle, so he knows the genre.
 
-## Art: use the civ builder repo
+## Where it stands
 
-Caleb is giving you access to his civ builder repo. Its building art is the look he wants here. The buildings in this project were drawn from scratch without seeing that art, so treat them as placeholders.
+`DESIGN.md` is the approved plan for the whole game (seven ages, to space). Ages 1 (Hearth) and 2 (Medieval) are built. Nothing new gets added until Caleb has played them for a few days.
 
-1. Look through the civ builder repo first and list every building art piece: file or function, format (code-drawn, sprite, SVG, 3D model), size, and viewing angle.
-2. Report what you found and how it could fit before changing anything. This game is 3D with a camera that spins and zooms. If the art is flat, that is a real decision for Caleb: rebuild the designs in 3D, or change this game to a fixed camera so the art can be used as is.
-3. Treat that repo as read-only. Copy what you need into this project.
-4. Keep the variety. Towns differ by climate, wall and roof colours, and building level, so the art needs to be recolourable or come in several versions.
+Caleb's decisions for ages 1 and 2:
+- Tapping the fire gives a small bonus forever and is never required.
+- Trouble (wolves, bandits) only offers chances to win something. Never take progress away.
+- Up to four named townsfolk per town, who age and pass their trade to an apprentice. One comes along when moving on.
 
-Where buildings are drawn now, all in `view.js`:
-- `house()`: homes at 5 levels: hut, cottage, timber house, stone house, grand house
-- `trade()`: woodcutters' yard, field, windmill, smithy, market, masons' yard, chapel
-- `mark()`: 12 landmarks: cathedral, keep, great oak, standing stones, lighthouse, domed baths, giant's head, observatory, walled garden, old aqueduct, clock tower, stranded ship
+## Art
 
-Footprints (width, depth) are in `TBUILD` and `MARKS` in `town.js`. Fit new art to those sizes. Changing a footprint moves buildings in every saved town.
+All buildings are in `art/`, drawn in code with the parts in `art/kit.js` (`ART.add`, `ART.draw`). `art/BRIEF.md` has the rules, `art/gallery.html` shows every piece. `pieceOf()` in `view.js` decides which piece a building uses. Fire colours go to an always-bright mesh, so use the kit's flame and ember colours only for fire. The civ builder repo (`CityBuilder`) is read-only.
 
-## Gameplay: make each purchase feel bigger than the last
+Footprints are in `TBUILD`, `MARKS`, `WORKS`, `CHOICES` and `DETAILS` in `town.js`. Changing one moves buildings in every saved town.
 
-Why it feels flat: each hire adds exactly 1 to a trade however many have been bought, and the only jump is x2 every 10th hire. The town grows from total coin earned, so most purchases change nothing visible.
+## Gameplay numbers
 
-Ideas, none decided yet:
-- Growing crews: hire 1, then 5, then 40, with the gain shown on the button.
-- Each purchase visibly enlarges that trade's own building.
-- Milestones that escalate in place of a flat x2.
-- New mechanics that unlock over time.
-
-Offer Caleb options and let him pick before coding. The relevant functions are `buy()`, `cost()` and `calc()` in `game.js`.
+In `game.js`: `share()` is how much of a trade joins with each hire, `mile()` the jump at every tenth hire, `rung`/`rise()`/`cost()` make prices follow what hires are worth, `GREAT` prices the great works, `past()` makes each new town's works dearer. Prices that ignore crew growth make income run away, so check with `tools/play.cjs` after any change.
 
 ## Files
 
@@ -44,16 +35,18 @@ Offer Caleb options and let him pick before coding. The relevant functions are `
 - `town.js`: a site rolled from a seed, plus the growth rules for roads, lots, walls and landmarks. No page code; runs in Node.
 - `view.js`: all 3D drawing, camera and touch controls.
 - `game.js`: economy, saves, panel, visitors, moving on. `window.HS` exposes the game for testing.
+- `art/`: building art. `kit.js` loads first.
+- `tools/check-towns.cjs`: old towns must rebuild exactly. `tools/check-ages.cjs [part parts]`: new towns fit everything. `tools/check-saves.cjs`: old saves load whole. `tools/play.cjs [seed] [towns] [minutes]`: a simulated player for pacing. Run them after changing `town.js` or `game.js`.
 
 ## Easy to break
 
-- Towns are rebuilt from `seed + log`, one letter per growth step. Changing random calls or placement in `town.js` changes every saved town.
+- Towns are rebuilt from `seed + log`, one letter per growth step. Letters in use are frozen; new behaviour needs a new letter. Changing random calls or placement in `town.js` changes every saved town.
 - Never use `Math.random()` in `town.js`; use the step's own `RNG`.
-- Saves are in localStorage under `hearthseed-1`. Old saves must keep loading.
+- Saves are in localStorage under `hearthseed-1`. Old saves must keep loading: keep `v: 1` and add new fields with defaults in `mend()`.
 - Finished buildings are merged into 12 batches for speed. Don't leave one mesh per building.
 - Stay on three.js r160 unless you also move the project to ES modules.
 
 ## Not verified
 
-- Pacing comes from simulated play only: about 10 to 15 minutes to the first move.
-- It has not been measured on a real iPhone. Large towns took 1 to 3 seconds to rebuild on the test machine.
+- Pacing comes from simulated play only: the simulated player turns the first age in 4 to 9 minutes, and later towns take 5 to 12. People are slower.
+- It has not been measured on a real iPhone. A full town is about 150,000 to 175,000 triangles in under 40 draw calls.

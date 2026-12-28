@@ -66,7 +66,7 @@ V.load = (t) => { // draw a whole town at once
   if (site.land !== 'hill' && site.land !== 'vale') { const r = RNG(site.seed ^ 5); for (let i = 0, k = 0; i < 200 && k < 4; i++) { const a = r() * 6.28, R = 10 + r() * 44, x = Math.cos(a) * R, z = Math.sin(a) * R; if (t.h(x, z) < -1.2) { k++; const g = new Geo; const P = [[-1.1, 0], [-.6, .45], [.8, .4], [1.2, 0], [.8, -.4], [-.6, -.45]]; g.prism(P, -.1, .35, '#7a5236'); g.box(0, .3, 0, .08, 2, .08, '#5c3d28'); g.tri([0, .6, .02], [1, .7, .02], [0, 2.2, .02], '#f4ead5'); g.tri([0, 2.2, -.02], [1, .7, -.02], [0, .6, -.02], '#f4ead5'); const m = mesh(buf(g.p, g.c), mat); m.position.set(x, 0, z); m.rotation.y = r() * 6; m.userData.p = r() * 6; group.add(m); boats.push(m) } } }
   orbit.user = 0; orbit.want = fit(); rd.shadowMap.needsUpdate = true;
 };
-const fit = () => { const a = cam.aspect || 1, R = Math.min(48, town.size + 5); return R * 3.9 * Math.max(1, .92 / a) };
+const fit = () => { const a = cam.aspect || 1, far = town.age ? Math.sqrt(town.b.reduce((m, b) => Math.max(m, b.x * b.x + b.z * b.z), 0)) + 9 : 99, R = Math.min(48, town.size + 5, Math.max(17, far)); return R * 3.9 * Math.max(1, .92 / a) };
 function land() {
   const H = town.h, N = 168, M = 66, p = [], c = [], n = mkNoise(site.seed ^ 99), pt = (i, j) => { const R = i / M * RAD, a = j / N * 6.28318; const x = Math.cos(a) * R, z = Math.sin(a) * R; return [x, H(x, z), z] };
   const rock = col(C.earth[0]).clone().lerp(col('#b7aea4'), .35), sand = col(C.sand), G = C.grass.map(col), t = new T3.Color;

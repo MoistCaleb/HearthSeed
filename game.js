@@ -81,7 +81,7 @@ function draw() {
   }
   if (tab === 'town') {
     const P = perks(); h = `<h2>How should it grow?</h2><div class="moods">${Object.entries(MOODS).map(([k, m]) => `<button data-m="${k}" aria-pressed="${R.mood === k}"><b>${m[0]}</b><small>${m[1]}</small></button>`).join('')}</div>
-    <h2>This place</h2><p>${LANDS[town.site.land]} in ${CLIMES[town.site.clime].name}, laid out on ${PLANS[town.site.plan]}.${R.choice ? ` A ${CHOICES[R.choice].n.toLowerCase()}: ${CHOICES[R.choice].d.toLowerCase()}.` : ''}</p><dl>${town.site.traits.map(t => `<div><dt>${t.t}</dt><dd>${t.d}</dd></div>`).join('')}${P.map(p => `<div><dt>The ${MARKS[p.m][0]}</dt><dd>${p.d}</dd></div>`).join('')}</dl>${P.length ? '' : '<p class="dim">No landmarks yet. The town builds its own, and each one helps in a different way every time.</p>'}
+    <h2>This place</h2><p>${LANDS[town.site.land]} in ${CLIMES[town.site.clime].name}, laid out on ${PLANS[town.site.plan]}.${R.choice ? ` ${R.choice === 'Y' ? 'An' : 'A'} ${CHOICES[R.choice].n.toLowerCase()}: ${CHOICES[R.choice].d.toLowerCase()}.` : ''}</p><dl>${town.site.traits.map(t => `<div><dt>${t.t}</dt><dd>${t.d}</dd></div>`).join('')}${P.map(p => `<div><dt>The ${MARKS[p.m][0]}</dt><dd>${p.d}</dd></div>`).join('')}</dl>${P.length ? '' : '<p class="dim">No landmarks yet. The town builds its own, and each one helps in a different way every time.</p>'}
     ${R.folk.length ? `<h2>People who matter</h2><dl>${R.folk.map(f => `<div><dt>${f.n} ${f.fam}, ${Math.floor(f.y)}<small>${CRAFT[f.j]}${f.old ? ', learned from ' + f.old : ''}</small></dt><dd>${TRADES[f.j]} ×${f.x}</dd></div>`).join('')}</dl>` : ''}
     <h2>Lately</h2><ul class="news">${news.slice(-10).reverse().map(n => `<li>${esc(n)}</li>`).join('')}</ul>`;
   }
