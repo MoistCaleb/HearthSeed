@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Hearthseed</title>
+<meta name="claude:search" content="An idle incremental game where a medieval town builds itself in 3D while you hire trades. Every run rolls a new site, street plan, building style and landmarks, so no two towns match. Move on to earn stories for permanent upgrades and keep each old town in an atlas. A city builder crossed with a clicker, seen as a tabletop diorama.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600;700&family=Alegreya+Sans:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--s:#1d4640;--s2:#2a5a51;--ac:#ffc64a;--ink:#fdf6e6}
+*{box-sizing:border-box;min-width:0}#scene,#sheet,#panel{min-height:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--s)}
+body{font:500 17px/1.35 'Alegreya Sans','Gill Sans','Trebuchet MS',sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}button:disabled{cursor:default}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+h1,h2{font-family:'Grenze Gotisch','Palatino Linotype',serif;font-weight:700;line-height:1.05;margin:0}
+small{font-size:14.5px;display:block;opacity:.85}p{margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{height:100%;display:flex;flex-direction:column}
+#scene{position:relative;flex:1 1 0;overflow:hidden}#c{width:100%;height:100%;display:block;touch-action:none}
+</style></head><body><div id="app">
+<style>
+#hud{position:absolute;inset:0;pointer-events:none;padding:14px 16px;display:flex;flex-direction:column;color:#1d1a17}
+#hud button{pointer-events:auto}
+#top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+#plate{background:var(--s);color:var(--ink);padding:8px 14px 10px;border-radius:4px 14px 4px 14px;transition:background .8s}
+#name{font-size:30px}#coin{font-size:27px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;color:var(--ac)}
+#look{background:var(--s);color:var(--ink);padding:0 14px;height:44px;border-radius:14px 4px 14px 4px;font-weight:700;white-space:nowrap}
+#foot{margin-top:auto;display:grid;gap:8px;justify-items:center}
+#line{background:var(--ink);color:#2b2520;padding:6px 14px;border-radius:4px 12px;font-weight:700;font-size:16px;text-align:center;max-width:100%;animation:up .5s}
+#line:empty{display:none}
+@keyframes up{from{transform:translateY(10px);opacity:0}}
+#visit{background:var(--ac);color:#2b2016;font-weight:800;height:46px;padding:0 18px;border-radius:14px 4px;animation:up .5s}
+#offer{pointer-events:auto;background:var(--s);color:var(--ink);padding:14px 16px 16px;border-radius:4px 16px;width:min(100%,420px);display:grid;gap:6px}#offer b{font-size:19px}
+#tip{position:absolute;transform:translate(-50%,-100%);background:var(--ink);color:#2b2520;padding:7px 12px;border-radius:4px 12px;font-size:15px;line-height:1.25;width:max-content;max-width:190px;pointer-events:none}#tip b{display:block;font-size:17px}
+#wait{position:absolute;inset:0;display:grid;place-items:center;background:#9fd0c8;color:#1d4640}#wait h1{font-size:46px}
+</style>
+<div id="scene"><canvas id="c" aria-label="Your town, seen from above"></canvas>
+<div id="hud"><div id="top"><div id="plate"><h1 id="name">Hearthseed</h1><div id="coin">0</div><small id="rate"></small><small id="ppl"></small></div><button id="look">Look around</button></div>
+<div id="foot"><button id="visit" hidden></button><div id="offer" hidden></div><div id="line" role="status"></div></div></div><div id="tip" hidden></div><div id="wait"><h1>Finding a crossroads</h1></div></div>
+<style>
+#sheet{flex:0 0 47%;display:flex;flex-direction:column;background:var(--s);transition:background .8s}
+.look #sheet{flex-basis:54px}.look #panel{display:none}
+nav{display:grid;grid-template-columns:repeat(4,1fr);flex:none;background:var(--s2)}
+nav button{height:52px;font-weight:800;font-size:16.5px;position:relative;opacity:.8}nav button[aria-selected=true]{background:var(--s);color:var(--ac);opacity:1}
+#legacydot{position:absolute;top:10px;right:14%;width:9px;height:9px;border-radius:9px;background:var(--ac)}
+#panel{overflow-y:auto;flex:1;padding:12px 16px 22px;overscroll-behavior:contain}
+#panel h2{font-size:25px;margin:20px 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}#panel h2:first-child{margin-top:2px}#panel em{font:700 16px 'Alegreya Sans',sans-serif;color:var(--ac)}
+ul{list-style:none;margin:0;padding:0}.dim{opacity:.8}
+.trades li,.ups li{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--s2)}
+.trades b,.ups b{font-size:18.5px}.n{float:right;font-weight:800;font-variant-numeric:tabular-nums;font-size:18.5px}
+.buy{background:var(--ac);color:#2b2016;font-weight:800;min-width:106px;min-height:46px;padding:4px 12px;border-radius:4px 13px;font-variant-numeric:tabular-nums;line-height:1.1}.buy small{font-size:14px}
+.buy:disabled,.wide:disabled{background:var(--s2);color:var(--ink);opacity:.75}.buy:active:enabled,.wide:active:enabled{transform:translateY(2px)}
+.pips{display:block;height:6px;margin-top:6px;border-radius:3px;background:linear-gradient(90deg,var(--ac) calc(var(--n)*10%),var(--s2) 0)}
+.hint{padding:12px 0 0}.wide{width:100%;min-height:48px;margin-top:12px;padding:6px 12px;font-weight:800;border-radius:4px 15px;background:var(--ac);color:#2b2016}.ghost{background:var(--s2);color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.moods{display:grid;grid-template-columns:1fr 1fr;gap:8px}.moods button{background:var(--s2);text-align:left;padding:10px 12px;border-radius:4px 13px;display:flex;flex-direction:column}.moods [aria-pressed=true]{background:var(--ac);color:#2b2016}
+dl{margin:8px 0}dl div{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px solid var(--s2)}dt{font-weight:700}dt::first-letter{text-transform:uppercase}dd{margin:0;text-align:right;color:var(--ac);font-weight:700}
+.news li{padding:5px 0}.leave{background:var(--s2);margin:-12px -16px 0;padding:14px 16px 18px}.big{font:700 46px/1 'Grenze Gotisch',serif;color:var(--ac)}.done{font-weight:700;padding-right:12px}
+.sites{display:grid;gap:10px;margin-top:10px}.sites button{text-align:left;padding:12px 14px 12px 74px;border-radius:4px 16px;background:linear-gradient(90deg,transparent 60px,var(--s2) 0),linear-gradient(var(--c) 42%,var(--g) 0 74%,var(--w) 0);display:grid;gap:2px}.sites b{font:700 23px/1.1 'Grenze Gotisch',serif}.sites span{color:var(--ac);font-weight:700;font-size:15.5px}.sites [aria-pressed=true]{outline:3px solid var(--ac)}
+.atlas{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}.atlas button{text-align:left;padding:0 0 8px;background:var(--s2);border-radius:4px 16px;overflow:hidden}.atlas img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;margin-bottom:6px}.atlas b{font:700 22px/1.1 'Grenze Gotisch',serif;padding:0 10px;display:block}.atlas small{padding:0 10px}.atlas [aria-pressed=true]{outline:3px solid var(--ac)}
+.code{display:grid;gap:6px;margin-top:12px}textarea{width:100%;font-size:16px;background:var(--s2);color:var(--ink);border:0;border-radius:4px;padding:10px;user-select:text;-webkit-user-select:text}
+@media(min-width:720px){#app{flex-direction:row}#sheet{flex:0 0 372px}.look #sheet{flex-basis:0;overflow:hidden}#name{font-size:42px}#hud{padding:22px}}
+</style>
+<section id="sheet"><nav role="tablist"><button data-t="trades" role="tab">Trades</button><button data-t="town" role="tab">Town</button><button data-t="legacy" role="tab">Legacy<i id="legacydot" hidden></i></button><button data-t="atlas" role="tab">Atlas</button></nav><div id="panel"></div></section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script><script src="town.js"></script><script src="view.js"></script><script src="game.js"></script>
+</body></html>

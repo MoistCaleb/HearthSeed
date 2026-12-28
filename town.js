@@ -1,0 +1,202 @@
+// Town model: a site rolled from a seed, and a log of growth steps.
+// The same seed and log always give the same town, so old towns can be rebuilt.
+const RNG = s => { let a = s >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } };
+const mix = (a, b) => { let h = Math.imul(a ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(b + 0x7F4A7C15 | 0, 0xC2B2AE35); h ^= h >>> 15; h = Math.imul(h, 0x27D4EB2F); return (h ^ h >>> 13) >>> 0 };
+const pick = (r, a) => a[Math.floor(r() * a.length)];
+const shuffle = (r, a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a };
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v) };
+const RAD = 60;
+
+const CLIMES = {
+  meadow: { name: 'green country', sky: '#9fd0c8', grass: ['#7ba34a', '#92b356', '#6c9443'], earth: ['#8f6240', '#6f4a33'], sand: '#d9c48c', water: '#2f8c98', trees: ['#4a7a3a', '#68954a', '#3b6a3c', '#87a84c'], pine: .2, dens: .5, sheet: '#1d4640', sheet2: '#2a5a51', accent: '#ffc64a', road: '#c9a877' },
+  autumn: { name: 'autumn woods', sky: '#efc48c', grass: ['#b59a48', '#a68d43', '#c4a553'], earth: ['#7d4a30', '#5f3727'], sand: '#dcbc83', water: '#33798a', trees: ['#c94f26', '#dd8a26', '#a93a28', '#e2ad3b'], pine: .12, dens: .85, sheet: '#5c2618', sheet2: '#763523', accent: '#ffb63d', road: '#d3b384' },
+  snow: { name: 'snow country', sky: '#a9c8df', grass: ['#e8eff1', '#dbe6ea', '#f3f6f5'], earth: ['#6f6a70', '#55525b'], sand: '#c8d2d3', water: '#4688ad', trees: ['#33594f', '#456d5f', '#2a4b47', '#7f9f97'], pine: 1, dens: .7, sheet: '#1c3a57', sheet2: '#2a4f72', accent: '#ffcf6b', road: '#a99b8c' },
+  heath: { name: 'purple heath', sky: '#dcb9cf', grass: ['#94648f', '#7f6a5e', '#a5779b'], earth: ['#5c4540', '#473533'], sand: '#cbb59f', water: '#4a6f9c', trees: ['#5c6c46', '#7a8450', '#4b5a42', '#8b4f7d'], pine: .35, dens: .28, sheet: '#472450', sheet2: '#5e3368', accent: '#ffc2a1', road: '#cdb498' },
+  gold: { name: 'dry gold hills', sky: '#f5cf95', grass: ['#d6b05f', '#c99f51', '#dfbe74'], earth: ['#b5643a', '#94492d'], sand: '#ecd5a0', water: '#1f98a3', trees: ['#6c8040', '#8a9147', '#566d3a', '#9a9a55'], pine: .55, dens: .25, sheet: '#7a3218', sheet2: '#964325', accent: '#ffdc7c', road: '#ecd3a4' },
+  fen: { name: 'misty fen', sky: '#bccda5', grass: ['#6d8450', '#7f8f55', '#5c754a'], earth: ['#4d4434', '#3a3429'], sand: '#a59a6c', water: '#43705f', trees: ['#50663a', '#77803f', '#3f5838', '#94924c'], pine: .1, dens: .55, sheet: '#2f3f22', sheet2: '#40532f', accent: '#f0df6c', road: '#b49d74' }
+};
+const LANDS = {
+  river: 'A river bend', lake: 'A lakeshore', coast: 'A sea coast', hill: 'A lone hill', island: 'An island', vale: 'A ringed valley'
+};
+const PLANS = { crooked: 'crooked lanes', grid: 'straight streets', star: 'roads like a star', ribbon: 'one long road' };
+const WALLS = [['#f0e2c4', '#e5cda0', '#d8b483'], ['#efe6d8', '#cf7650', '#dda56a'], ['#e4e8df', '#86aca6', '#c9d2b0'], ['#f4dcc7', '#dd907c', '#b9655b'], ['#f7f0e1', '#ebc957', '#84a3c2'], ['#ece9e4', '#bdb6ad', '#d8c7b2']];
+const ROOFS = [['#b04a30', '#c45f3a', '#963d2c'], ['#41566c', '#587086', '#354759'], ['#64793f', '#7d8d49', '#53682f'], ['#7b4d30', '#97663d', '#643e29'], ['#236f6c', '#358980', '#1c5b5c'], ['#cf8d2b', '#b97722', '#dda244'], ['#7c3553', '#94456a', '#652a45']];
+const WOODS = ['#4b3223', '#70492c', '#2d292b', '#803a28', '#35493f'];
+const TRADES = ['Woodcutters', 'Farmers', 'Millers', 'Smiths', 'Merchants', 'Masons', 'Scholars'];
+const TBUILD = [['Woodcutters\' yard', 5, 4], ['Field', 9, 7], ['Windmill', 4.4, 4.4], ['Smithy', 5, 4], ['Market', 7, 6], ['Masons\' yard', 5.4, 5], ['Chapel', 4.4, 7.4]];
+const MARKS = {
+  cathedral: ['cathedral', 8, 14], keep: ['keep', 10, 10], oak: ['great oak', 6, 6], stones: ['standing stones', 9, 9], light: ['lighthouse', 5, 5], baths: ['domed baths', 8, 8],
+  giant: ['giant\'s head', 7, 7], observatory: ['observatory', 6, 6], garden: ['walled garden', 10, 9], aqueduct: ['old aqueduct', 15, 3.4], clock: ['clock tower', 4, 4], ship: ['stranded ship', 11, 5]
+};
+const FAM = 'Harrow Tansy Wick Orme Pell Garrick Loam Thessaly Brindle Voss Catchpole Rook Merrin Ashdown Quill Bramley Stokes Fenner Hob Larkin Mudge Sorrel Tarn Udall Yarrow Penhale Coker Drake Ivory Nettle Sallow Wren'.split(' ');
+const N1 = 'Ash Wolf Thorn Mill Raven Stone Elder Frost Copper Hare Lantern Salt Otter Bram Kestrel Candle Oxen Moss Bell Crow Honey Iron Dun Winter Barrow Fox Heron Amber'.split(' '), N2 = ['ford', 'wick', 'stead', 'holm', 'ham', 'bury', 'combe', 'mere', 'gate', 'thorpe', 'hollow', 'watch', 'reach', 'cross'];
+const S1 = 'Tallow Cooper Goose Widow Pudding Crooked Lantern Fuller Honey Cat Penny Needle Barrel Salt Friar Bakers Rope Copper Shambles Apple Drum Magpie'.split(' '), S2 = ['Lane', 'Row', 'Street', 'Walk', 'Way', 'Steps', 'End', 'Alley'];
+const TRAITS = [
+  { t: 'Good timber', d: 'Woodcutters ×3', trade: 0, x: 3 }, { t: 'Black soil', d: 'Farmers ×3', trade: 1, x: 3 }, { t: 'Steady wind', d: 'Millers ×3', trade: 2, x: 3 }, { t: 'Ore in the rock', d: 'Smiths ×4', trade: 3, x: 4 }, { t: 'On the trade road', d: 'Merchants ×5', trade: 4, x: 5 }, { t: 'Fine pale stone', d: 'Masons ×6', trade: 5, x: 6 }, { t: 'Old library ruins', d: 'Scholars ×8', trade: 6, x: 8 },
+  { t: 'Restless settlers', d: 'Town grows 12% bigger', grow: .12 }, { t: 'Busy crossroads', d: 'Visitors come twice as often', visit: 2 }, { t: 'Haunted ground', d: 'All trades ×0.7, stories +50%', all: .7, story: .5 }, { t: 'Land of ruins', d: 'Landmarks come sooner', marks: .65 }, { t: 'Close families', d: 'People count double', pop: 2 }
+];
+
+function makeSite(seed, land, clime) {
+  const r = RNG(mix(seed, 11)), P = a => pick(r, a);
+  const l = P(Object.keys(LANDS)), c = P(Object.keys(CLIMES));
+  const tr = shuffle(r, TRAITS).slice(0, 2);
+  return {
+    seed, land: land || l, clime: clime || c, plan: P(Object.keys(PLANS)), name: P(N1) + P(N2), traits: tr, ang: r() * 6.283, p1: r() * 6.283, p2: r() * 6.283,
+    walls: P(WALLS), roofs: P(ROOFS), roofs2: P(ROOFS), wood: P(WOODS), pitch: .75 + r() * .6, storey: 1.45 + r() * .4, front: r() < .5, round: r() < .45, stepped: r() < .4, turrets: r() < .45, beams: r() < .7,
+    ring: r() < .6, ringAt: 95 + Math.floor(r() * 50), hilly: .5 + r(), marks: shuffle(r, Object.keys(MARKS)), stone: P(['#b9b1a4', '#a9a49f', '#c9b593', '#9b9aa3', '#cda98a'])
+  };
+}
+function mkNoise(seed) {
+  const T = new Float32Array(65536).fill(-1), g = (x, y) => { const i = (x & 255) << 8 | y & 255; return T[i] >= 0 ? T[i] : T[i] = (mix(mix(seed, x & 255), y & 255) & 65535) / 65535 };
+  const n = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = smooth(0, 1, x - i), b = smooth(0, 1, y - j); return lerp(lerp(g(i, j), g(i + 1, j), a), lerp(g(i, j + 1), g(i + 1, j + 1), a), b) };
+  return (x, y) => n(x, y) * .6 + n(x * 2.1 + 9, y * 2.1) * .28 + n(x * 4.3, y * 4.3 + 5) * .12;
+}
+function mkHeight(s) {
+  const n = mkNoise(s.seed), ca = Math.cos(s.ang), sa = Math.sin(s.ang);
+  return (x, z) => {
+    const u = x * ca + z * sa, v = -x * sa + z * ca, R = Math.hypot(x, z);
+    let h = 1.5 + (n(x * .035 + 50, z * .035 + 50) - .42) * 9 * s.hilly * smooth(6, 42, R), t = 1;
+    if (s.land === 'river') { const c = 13 + Math.sin(u * .05 + s.p1) * 9 + Math.sin(u * .11 + s.p2) * 2.5 - Math.sin(s.p1) * 9; t = smooth(4.6, 13, Math.abs(v - c)) }
+    if (s.land === 'lake') t = smooth(16, 26, Math.hypot(u - 31, v * .8) + (n(x * .08, z * .08) - .5) * 12);
+    if (s.land === 'coast') t = 1 - smooth(14, 25, v + (n(u * .06 + 7, 3) - .5) * 24);
+    if (s.land === 'island') t = 1 - smooth(42, 53, R + (n(x * .06, z * .06) - .5) * 26);
+    if (s.land === 'hill') h += 10 * Math.exp(-R * R / 620);
+    if (s.land === 'vale') h += (clamp((R - 30) / 30, 0, 1) ** 1.7) * (1 - smooth(48, 61, R) * .75) * 17 * (.6 + n(x * .05, z * .05));
+    if (s.clime === 'fen') h = lerp(h, 1, .55);
+    return lerp(-2, Math.max(h, .75), t);
+  };
+}
+// rectangles: {x,z,a,w,d}; a turns local +z toward the road
+function corners(o, m = 0) { const c = Math.cos(o.a), s = Math.sin(o.a), w = o.w / 2 + m, d = o.d / 2 + m; return [[-w, -d], [w, -d], [w, d], [-w, d]].map(([x, z]) => [o.x + x * c + z * s, o.z - x * s + z * c]) }
+function hit(a, b, m = 0) {
+  const R = (Math.hypot(a.w, a.d) + Math.hypot(b.w, b.d)) / 2 + m; if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 > R * R) return false;
+  const A = corners(a, m), B = corners(b);
+  for (const q of [a.a, b.a]) for (const [ax, az] of [[Math.cos(q), -Math.sin(q)], [Math.sin(q), Math.cos(q)]]) {
+    let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9;
+    for (const p of A) { const k = p[0] * ax + p[1] * az; if (k < a0) a0 = k; if (k > a1) a1 = k }
+    for (const p of B) { const k = p[0] * ax + p[1] * az; if (k < b0) b0 = k; if (k > b1) b1 = k }
+    if (a1 < b0 || b1 < a0) return false;
+  }
+  return true;
+}
+const segRect = (p, q, w) => ({ x: (p.x + q.x) / 2, z: (p.z + q.z) / 2, a: Math.atan2(q.x - p.x, q.z - p.z), w, d: Math.hypot(q.x - p.x, q.z - p.z) });
+
+class Town {
+  constructor(site) {
+    this.site = site; this.h = mkHeight(site); this.log = ''; this.gb = {}; this.gs = {}; this.nodes = []; this.segs = []; this.tips = []; this.b = []; this.ring = null; this.marks = []; this.bridges = 0; this.moods = 0;
+    this.nextMark = 14; this.year = 612 + site.seed % 90; this.size = 10; this.tc = [0, 0, 0, 0, 0, 0, 0]; this.changes = []; this.news = [];
+    const r = RNG(mix(site.seed, 77)); this.nodes.push({ x: 0, z: 0, k: 0 });
+    const a0 = r() * 6.28, n = site.plan === 'star' ? 5 : site.plan === 'grid' ? 4 : site.plan === 'ribbon' ? 2 : 3;
+    this.a0 = a0; for (let i = 0; i < n; i++) this.tips.push({ n: 0, a: a0 + i * 6.283 / n + (site.plan === 'crooked' ? (r() - .5) * .7 : 0), main: 1 });
+    for (let i = 0; i < 10; i++) this.road(r);
+    this.changes = []; this.news = [];
+  }
+  place(ch) { this.apply(ch); const c = this.changes, n = this.news; this.changes = []; this.news = []; return { changes: c, news: n } }
+  street(r) { return pick(r, S1) + ' ' + pick(r, S2) }
+  clearSeg(R, from) {
+    if (this.hitsB(R, .3)) return false;
+    for (const s of this.segs) if (s.p !== from && s.q !== from && hit(R, s.rect, 1.7)) return false;
+    return true;
+  }
+  road(r, wander) {
+    const S = this.site, H = this.h;
+    for (let tr = 0; tr < 70; tr++) {
+      let tip, branch = false; const wantB = S.plan === 'ribbon' ? .22 : S.plan === 'star' ? .35 : .45;
+      if (this.tips.length && r() > wantB) { tip = this.tips[Math.floor(r() * this.tips.length)] }
+      else {
+        const i = Math.floor(r() * this.nodes.length), nd = this.nodes[i], sg = this.segs.find(s => s.p === i || s.q === i); if (nd.k > 3 || !sg || sg.bridge) continue;
+        let base = sg.rect.a + (r() < .5 ? 1 : -1) * Math.PI / 2; if (S.plan === 'crooked') base += (r() - .5) * .8; tip = { n: i, a: base }; branch = true;
+      }
+      const p = this.nodes[tip.n]; let a = tip.a;
+      if (S.plan === 'grid') a = this.a0 + Math.round((a - this.a0) / (Math.PI / 2)) * Math.PI / 2 + (r() - .5) * .05; else a += (r() - .5) * (S.plan === 'crooked' ? .75 : .32);
+      const L = 5 + r() * 2.6; let x = p.x + Math.sin(a) * L, z = p.z + Math.cos(a) * L, bridge = false;
+      const drop = () => { if (!branch && r() < .3) this.tips.splice(this.tips.indexOf(tip), 1) };
+      if (Math.hypot(x, z) > RAD - 6) { drop(); continue }
+      if (H(x, z) < .6) {
+        if (this.bridges > 4 || r() < .4) { continue }
+        let k = L; while (k < 27 && (H(p.x + Math.sin(a) * k, p.z + Math.cos(a) * k) < .75)) k += 1.5; k += 1.5; x = p.x + Math.sin(a) * k; z = p.z + Math.cos(a) * k;
+        if (k > 27 || Math.hypot(x, z) > RAD - 6 || H(x, z) < .7) { drop(); continue } bridge = true;
+      } else if (Math.abs(H(x, z) - H(p.x, p.z)) / L > .5) { drop(); continue }
+      // join a nearby crossroads instead of stopping short of it
+      let to = -1; for (let i = 0; i < this.nodes.length; i++) { const q = this.nodes[i]; if (i !== tip.n && q.k < 4 && Math.hypot(q.x - x, q.z - z) < 3.6 && Math.hypot(q.x - p.x, q.z - p.z) > 3.5 && !this.segs.some(s => (s.p === i && s.q === tip.n) || (s.q === i && s.p === tip.n))) { to = i; break } }
+      const q = to >= 0 ? this.nodes[to] : { x, z, k: 0 }, w = bridge ? 2.2 : tip.main ? 2.3 : 1.7, R = segRect(p, q, w);
+      if (to >= 0) { let ok = true; for (const b of this.b) if (hit(R, b, .3)) { ok = false; break } if (ok) for (const s of this.segs) if (s.p !== tip.n && s.q !== tip.n && s.p !== to && s.q !== to && hit(R, s.rect, 1.5)) { ok = false; break } if (!ok) continue }
+      else if (!this.clearSeg(R, tip.n)) { drop(); continue }
+      if (to < 0) { this.nodes.push(q); to = this.nodes.length - 1 }
+      const from = tip.n, prev = this.segs.find(s => s.q === from || s.p === from);
+      const seg = { p: from, q: to, w, bridge, rect: R, name: branch || !prev ? this.street(r) : prev.name }; this.segs.push(seg); this.file(this.gs, R, seg); p.k++; q.k++;
+      if (branch) this.tips.push({ n: to, a }); else { tip.n = to; tip.a = a }
+      if (this.tips.length > 14) this.tips.shift();
+      this.size = Math.max(this.size, Math.hypot(q.x, q.z)); this.changes.push({ k: 'road', seg });
+      if (bridge) { this.bridges++; this.news.push(`A bridge now carries ${seg.name} over the water.`) }
+      return seg;
+    }
+  }
+  lot(r, w, d, spread, test) {
+    const H = this.h, order = this.segs.filter(s => !s.bridge).map(s => ({ s, k: Math.hypot(s.rect.x, s.rect.z) * (spread < 0 ? -1 : 1) + r() * (spread < 0 ? 26 : spread) })).sort((a, b) => a.k - b.k);
+    for (const { s } of order) for (let t = 0; t < 12; t++) {
+      const side = r() < .5 ? 1 : -1, f = r(), p = this.nodes[s.p], q = this.nodes[s.q], a = s.rect.a + side * Math.PI / 2, off = s.w / 2 + d / 2 + .35;
+      const x = lerp(p.x, q.x, f) - Math.sin(a) * off, z = lerp(p.z, q.z, f) - Math.cos(a) * off, o = { x, z, a, w, d };
+      if (Math.hypot(x, z) > RAD - 3 - Math.max(w, d) / 2) continue;
+      if (this.hitsB(o, .12) || this.hitsS(o, .15, s)) continue;
+      let lo = 1e9, hi = -1e9; for (const c of corners(o)) { const h = H(c[0], c[1]); lo = Math.min(lo, h); hi = Math.max(hi, h) } if (lo < .55 || hi - lo > (w > 6 ? 3 : 2)) continue;
+      if (test && !test(x, z)) continue;
+      if (this.ring && this.ring.some(g => hit(o, g, .3))) continue;
+      o.y = H(x, z); o.lo = lo; o.street = s.name; return o;
+    }
+  }
+  open(r, w, d, reach) { // no room on a street: build on open ground nearby
+    const H = this.h; for (let t = 0; t < 160; t++) {
+      const n = pick(r, this.nodes), g = r() * 6.283, k = 3 + r() * reach, x = n.x + Math.sin(g) * k, z = n.z + Math.cos(g) * k, o = { x, z, a: Math.atan2(n.x - x, n.z - z), w, d };
+      if (Math.hypot(x, z) > RAD - 3 - Math.max(w, d) / 2 || this.hitsB(o, .15) || this.hitsS(o, .15)) continue; let lo = 1e9, hi = -1e9; for (const c of corners(o)) { const h = H(c[0], c[1]); lo = Math.min(lo, h); hi = Math.max(hi, h) } if (lo < .55 || hi - lo > (w > 6 ? 4 : 2)) continue;
+      if (this.ring && this.ring.some(g => hit(o, g, .3))) continue;
+      const sg = this.segs.find(s => this.nodes[s.p] === n || this.nodes[s.q] === n); o.y = H(x, z); o.lo = lo; o.street = sg ? sg.name : 'the green'; return o;
+    }
+  }
+  add(o, props) { Object.assign(o, props); this.b.push(o); this.file(this.gb, o, o); this.size = Math.max(this.size, Math.hypot(o.x, o.z) + o.w / 2); this.changes.push({ k: 'add', b: o }); return o }
+  seek(r, w, d, spread, test, n = 6) { let o; for (let i = 0; i < n && !(o = this.lot(r, w, d, spread, test)); i++) this.road(r); return o }
+  apply(ch) {
+    const i = this.log.length, r = RNG(mix(this.site.seed, 1000 + i)); this.log += ch; const S = this.site, H = this.h; if (i % 3 === 0) this.year++;
+    if (ch >= '0' && ch <= '6') {
+      const t = +ch, T = TBUILD[t], o = this.seek(r, T[1], T[2], t === 1 || t === 0 ? -1 : 14, null, 4) || this.open(r, T[1], T[2], 14); this.tc[t]++;
+      if (o) { this.add(o, { kind: 't' + t, name: T[0], fam: pick(r, FAM), year: this.year, v: r() }); this.news.push([`The ${o.fam}s clear ground for a yard on ${o.street}.`, `A new field is ploughed off ${o.street}.`, `Sails turn above ${o.street} for the first time.`, `${o.fam}'s forge is lit on ${o.street}.`, `Stalls go up on ${o.street}. The noise is terrible.`, `Masons take over a corner of ${o.street}.`, `A bell rings from the new chapel on ${o.street}.`][t]) }
+      return;
+    }
+    const roadP = ch === 'w' ? .55 : ch === 's' ? .45 : .32; if (r() < roadP) this.road(r);
+    this.moods += ch === 'w' ? 1.6 : 1;
+    if (S.ring && !this.ring && i >= S.ringAt) return this.wall(r);
+    if (this.moods >= this.nextMark && this.marks.length < 12) {
+      const quick = S.traits.some(t => t.marks) ? .65 : 1, id = S.marks[this.marks.length], M = MARKS[id];
+      const wet = id === 'light' || id === 'ship' ? (x, z) => { for (let a = 0; a < 6.2; a += .8) if (H(x + Math.sin(a) * 9, z + Math.cos(a) * 9) < 0) return true } : null;
+      const o = (wet && this.seek(r, M[1], M[2], 30, wet, 2)) || this.seek(r, M[1], M[2], id === 'cathedral' || id === 'clock' ? 8 : 30, null, 6) || this.open(r, M[1], M[2], 22);
+      this.nextMark = this.moods + (17 + r() * 10) * quick; this.marks.push(id);
+      if (o) { this.add(o, { kind: 'm', id, name: 'The ' + M[0], year: this.year, v: r() }); }
+      this.changes.push({ k: 'mark', id }); this.news.push(`The town has a ${M[0]}. ${o ? 'You can see it from ' + o.street + '.' : 'It stands out past the fields.'}`); return;
+    }
+    const cap = Math.min(4, 1 + Math.floor(i / 38)), up = ch === 'u' ? .68 : ch === 's' ? .2 : .42;
+    const raise = () => {
+      let best, bk = 1e9; for (const b of this.b) if (b.kind === 'h' && b.level < cap) { const k = Math.hypot(b.x, b.z) + b.level * 9 + r() * 16; if (k < bk) { bk = k; best = b } }
+      if (!best) return false; best.level++; best.v = r(); if (r() < .25) best.fam = pick(r, FAM); this.changes.push({ k: 'up', b: best });
+      this.news.push([, `The ${best.fam}s trade their hut for a cottage on ${best.street}.`, `The ${best.fam}s add an upper floor on ${best.street}.`, `The ${best.fam} house on ${best.street} is rebuilt in stone.`, `The ${best.fam}s now have the tallest house on ${best.street}.`][best.level]); return true;
+    };
+    if (r() < up && raise()) return;
+    const w = 2.4 + r() * 1.2, d = 2.8 + r() * 1.3, o = this.seek(r, w, d, ch === 's' ? 34 : 12, null, 4) || this.open(r, w, d, 9) || this.open(r, 2.4, 2.8, 22);
+    if (!o) { if (!raise()) this.road(r); return }
+    this.add(o, { kind: 'h', level: Math.floor(r() * Math.max(1, cap - .4)), fam: pick(r, FAM), year: this.year, v: r() });
+    this.news.push(pick(r, [`The ${o.fam}s settle on ${o.street}.`, `A new roof on ${o.street}, for the ${o.fam}s.`, `The ${o.fam}s arrive with a cart and a goat.`, `${o.street} gets a new neighbour: the ${o.fam}s.`]));
+  }
+  wall(r) {
+    const N = 40, rad = Array(N).fill(15); for (const b of this.b) { if (b.kind === 't1' || b.kind === 't0') continue; const R = Math.hypot(b.x, b.z) + Math.hypot(b.w, b.d) / 2 + 1.6; if (R > 42) continue; const k = Math.round((Math.atan2(b.x, b.z) / 6.2832 + 1) * N) % N; for (const j of [-2, -1, 0, 1, 2]) rad[(k + j + N) % N] = Math.max(rad[(k + j + N) % N], R) }
+    const sm = rad.map((v, i) => Math.max(v, (rad[(i + 1) % N] + v + rad[(i + N - 1) % N]) / 3)), P = sm.map((v, i) => ({ x: Math.sin(i / N * 6.2832) * v, z: Math.cos(i / N * 6.2832) * v }));
+    this.ring = []; for (let i = 0; i < N; i++) { const p = P[i], q = P[(i + 1) % N], R = segRect(p, q, 1); if (this.h(p.x, p.z) < .5 || this.h(q.x, q.z) < .5 || this.h(R.x, R.z) < .5 || Math.max(Math.hypot(p.x, p.z), Math.hypot(q.x, q.z)) > RAD - 3) continue; if (this.b.some(b => hit(R, b, .1))) continue; R.p = p; R.q = q; R.i = i; this.ring.push(R) }
+    this.changes.push({ k: 'wall' }); this.news.push('The town walls are closed. Everyone sleeps better, and pays for it.');
+  }
+  // buckets of nearby things, so a big town stays quick to rebuild
+  cells(o, f) { const R = Math.hypot(o.w, o.d) / 2 + 1, a = Math.floor((o.x - R) / 7), b = Math.floor((o.x + R) / 7), c = Math.floor((o.z - R) / 7), d = Math.floor((o.z + R) / 7); for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) if (f(i * 64 + j)) return true; return false }
+  file(map, o, v) { this.cells(o, k => { (map[k] || (map[k] = [])).push(v) }) }
+  hitsB(o, m) { return this.cells(o, k => { const L = this.gb[k]; if (L) for (const b of L) if (hit(o, b, m)) return true }) }
+  hitsS(o, m, but) { return this.cells(o, k => { const L = this.gs[k]; if (L) for (const s of L) if (s !== but && hit(o, s.rect, m)) return true }) }
+  people() { let n = 4; for (const b of this.b) n += b.kind === 'h' ? [3, 5, 9, 15, 26][b.level] : 2; return n }
+}
+if (typeof module !== 'undefined') module.exports = { Town, makeSite, RNG, mix, hit, TRADES, MARKS };
