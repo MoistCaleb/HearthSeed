@@ -51,6 +51,10 @@ In `game.js`: a purchase is always one hire. `share()` is how much better it mak
 
 Caleb plays on the unfolded inner display of an iPhone Duo as a Home Screen app: 951 × 669 landscape, with the clock and battery floating over the top right corner (about 75 × 115). The page uses the whole screen (`viewport-fit=cover`), so everything near an edge needs `env(safe-area-inset-*)`. From 720 wide the panel sits on the left, 300 wide; he wants the town as large as possible. Folded and other phones are portrait with the panel below.
 
+## Going live
+
+Pushing to `main` puts the game on https://moistcaleb.github.io/HearthSeed/ (`.github/workflows/deploy.yml`). GitHub lets phones keep a page for 10 minutes, so the workflow stamps each version and `fresher()` in `game.js` moves to the newest one when the game opens or comes back into view. A new top-level file must be added to the workflow's copy line.
+
 ## Easy to break
 
 - Towns are rebuilt from `seed + log`, one letter per growth step. Letters in use are frozen; new behaviour needs a new letter. Changing random calls or placement in `town.js` changes every saved town.

@@ -221,11 +221,16 @@ let tipT = 0; const LV = ['A hut', 'A cottage', 'A timber house', 'A stone house
 V.onTap = h => { const e = $('tip'), idle = view === null && preview === null; if (idle && S.run.fest > 0) cheer(); if (!h) { e.hidden = true; return } const b = h.b; if (b.kind === 'f' && idle) return stoke(); e.innerHTML = b.kind === 'h' ? `<b>The ${b.fam}s</b>${b.tent ? 'A tent' : b.wide ? 'A palace of a house' : LV[b.level]} on ${b.street}, here since ${b.year}${b.old ? '. One of the four oldest in town' : ''}${idle ? S.run.folk.filter(f => f.fam === b.fam).map(f => `<br>${f.n}, ${CRAFT[f.j]}, lives here`)[0] || '' : ''}` : b.kind === 'f' ? '<b>The hearth</b>Lit on the first night, and never once let go out' : b.kind === 'd' ? `<b>${b.name}</b>On ${b.street}` : b.kind === 'v' ? `<b>${b.name}</b>${b.line}` : `<b>${b.name}</b>${b.kind === 'w' && b.stage < 5 ? 'Still being built' : (b.kind === 'm' || b.kind === 'w' ? 'Built' : 'Opened') + ' in ' + b.year}, by ${b.street}`; e.style.left = clamp(h.x, 96, $('c').clientWidth - 96) + 'px'; e.style.top = Math.max(120, h.y - 14) + 'px'; e.hidden = false; tipT = 3.5 };
 function size() { const c = $('scene'); V.size(c.clientWidth, c.clientHeight) }
 // ---- boot
+// The live site stamps each version (see .github/workflows/deploy.yml). Phones hold on to old pages, so ask what the newest is, and move to it with everything saved
+function fresher() {
+  const mine = document.documentElement.dataset?.build; if (!mine) return;
+  fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { t = t.trim(); if (!/^[0-9a-f]{7,40}$/.test(t) || t === mine || new URLSearchParams(location.search).get('v') === t) return; save(); location.replace(location.pathname + '?v=' + t) }).catch(() => { });
+}
 function boot(d) {
   let s = d && d.S; if (!s) try { const raw = localStorage.getItem(KEY); if (raw) { try { s = JSON.parse(raw) } catch (e) { } if (!s || s.v !== 1) localStorage.setItem(KEY + '-unread', raw); else if (s.run && !s.run.age && !localStorage.getItem(KEY + '-before-ages')) localStorage.setItem(KEY + '-before-ages', raw) } } catch (e) { } S = mend(s) || fresh(); V.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; V.init($('c'));
   const c = $('scene'), first = !S.run; if (first) { const seed = Math.floor(Math.random() * 2 ** 31); S.run = newRun(seed) } start(S.run); if (S.run.age > 1 && !S.run.folk.length) for (let i = 0; i < 4; i++) if (S.run.b[i] >= 10) meet(i); size(); V.orbit.want = V.orbit.want; V.time(.16);
   if (first) { save(); say(`${town.site.name}. A cart, a crossroads and a fire. Tap it.`) } else { away((Date.now() - (S.at || Date.now())) / 1e3) }
-  new ResizeObserver(size).observe(c); window.claude?.hot?.snapshot(() => ({ S: { ...S, at: Date.now() } })); draw(); $('wait').hidden = true; last = performance.now(); next()
+  new ResizeObserver(size).observe(c); window.claude?.hot?.snapshot(() => ({ S: { ...S, at: Date.now() } })); draw(); $('wait').hidden = true; last = performance.now(); next(); fresher()
 }
 function away(sec) { if (sec > 0) clocks(sec); sec = Math.min(12 * 3600, sec); if (!(sec > 20)) return; const c0 = S.run.coin, k = .3 + up('home') * .14, n = 300, b0 = town.b.length; for (let i = 0; i < n; i++) { earn(sec / n, k); auto() } calc(); grow(60, false); if (view === null && preview === null) show(town); if (S.run.coin > c0 * 1.01) { const nb = town.b.length - b0; say(`While you were away: ${fmt(S.run.coin - c0)} coin${nb ? ` and ${nb} new building${nb === 1 ? '' : 's'}` : ''}.`) } }
 let raf = 0, hid = 0; const next = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(loop) };
@@ -237,7 +242,7 @@ function loop(t) {
   if (!offer && S.run.b[0] >= 10 && idle && (S.run.visit -= dt) < 0) visitor(); if (tipT > 0 && (tipT -= dt) <= 0) $('tip').hidden = true;
   V.frame(dt); if ((tk += dt) > .12) { tk = 0; tick() } if ((saveT += dt) > 8) { saveT = 0; save() } if (!document.hidden) next()
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = Date.now(); save() } else { last = performance.now(); if (hid) away((Date.now() - hid) / 1e3); hid = 0; next() } }); addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = Date.now(); save() } else { last = performance.now(); if (hid) away((Date.now() - hid) / 1e3); hid = 0; next(); fresher() } }); addEventListener('pagehide', save);
 window.HS = { get S() { return S }, get town() { return town }, buy, earn, grow, calc, draw, gain, auto, tick, get M() { return M }, wants, scout, settle: i => { preview = i; settle() }, level, fund, choose, plan, price, stoke, live, party, visitor, mend, reborn, picks3, ready3, study, send, unload, clocks, rate, ROUNDS, TRIPS, get offer() { return offer } };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
 }
