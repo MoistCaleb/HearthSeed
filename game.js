@@ -20,7 +20,7 @@ const NAMES = 'Marta Tobin Isolde Perrin Agnes Wilmot Sabra Corwin Hester Aldo B
 const CRAFT = ['master woodcutter', 'champion farmer', 'master miller', 'master smith', 'famous merchant', 'master mason', 'great scholar'];
 const YEAR = 14; // seconds of play in a year of a townsperson's life
 const fresh = () => ({ v: 1, stories: 0, told: 0, up: {}, past: [], n: 0, run: null, met: {}, turns: 0 });
-const newRun = (seed, land, clime) => { const c = startCoin(S.up.cart || 0); return { seed, land, clime, log: '', coin: c, tot: c, a: [0, 0, 0, 0, 0, 0, 0], b: [0, 0, 0, 0, 0, 0, 0], gift: [1, 1, 1, 1, 1, 1, 1], bonus: 0, more: 0, mood: 'g', grown: 0, visit: 45, t: 0, age: 1, work: null, choice: '', folk: [], fest: 0, nextFest: 150 } };
+const newRun = (seed, land, clime) => { const c = startCoin(S.up.cart || 0); return { seed, land, clime, map: 2, log: '', coin: c, tot: c, a: [0, 0, 0, 0, 0, 0, 0], b: [0, 0, 0, 0, 0, 0, 0], gift: [1, 1, 1, 1, 1, 1, 1], bonus: 0, more: 0, mood: 'g', grown: 0, visit: 45, t: 0, age: 1, work: null, choice: '', folk: [], fest: 0, nextFest: 150 } };
 // Saves from before ages load as Medieval towns, with their big choice still to make. Nothing is taken away.
 function mend(s) { if (!s || s.v !== 1) return null; s.met ||= {}; s.turns ||= 0; const R = s.run; if (R) { if (!R.age) { R.a = R.a.map((a, i) => { for (let k = 0; k < Math.floor(R.b[i] / 10); k++) a *= (1 + share(k)) ** 10; return Math.min(1e300, a) }); R.ease = R.b.map(b => rise(b) - Math.floor(b / 10)); R.age = 2; R.work = null; R.choice = '' } R.folk ||= []; R.fest ||= 0; R.nextFest ??= 150 } return s }
 const up = id => S.up[id] || 0;
@@ -41,7 +41,7 @@ const share = k => Math.min(.25, .1 + .03 * k), rung = [0]; for (let k = 0; k < 
 const rise = b => { const k = Math.floor(b / 10); return rung[k] + (k ? (rung[k + 1] - rung[k]) * (b % 10) / 10 * .5 : 0) };
 const cost = i => { const q = rise(S.run.b[i]) - (S.run.ease ? S.run.ease[i] : 0); return BASE[i] * GROW[i] ** (q + Math.max(0, q - 1) ** 2 * (M.cheap ? .07 : .09)) };
 const shown = i => !i || (S.run.age > 1 || i < 4) && S.run.b[i - 1] > 0 && (S.run.b[i] > 0 || S.run.tot > BASE[i] * .02 || S.run.b[i - 1] >= 5);
-const level = () => Math.log10(S.run.tot + 1), wants = () => Math.min(460, Math.floor(4 * level() ** 1.2 * M.grow)) + S.run.bonus;
+const level = () => Math.log10(S.run.tot + 1), wants = () => Math.min(540, Math.floor(4.7 * level() ** 1.2 * M.grow)) + S.run.bonus;
 const gain = () => { const L = level(); return L < 9 || S.run.age < 2 ? 0 : Math.floor(((L - 8) ** 1.45 / 1.6 + town.marks.length + 1) * M.story) + M.more };
 function buy(i, max) { const R = S.run; let n = 0; for (let k = 0; k < max; k++) { if (R.b[i] >= 990 || i && !R.b[i - 1] || i > 3 && R.age < 2) break; const c = cost(i); if (R.coin < c) break; R.coin -= c; R.a[i] += crew(i); R.b[i]++; n++; if (R.b[i] % 10 === 0 || R.b[i] === 1) { queue.push(String(i)); if (R.b[i] === 10) meet(i); calc() } } return n }
 function earn(dt, k = 1) { const R = S.run, m = M.m; for (let i = 6; i > 0; i--)R.a[i - 1] += R.a[i] * m[i] * .035 * dt * k; const g = R.a[0] * m[0] * dt * k * (k === 1 ? boost() : 1); R.coin = Math.min(1e300, R.coin + g); R.tot = Math.min(1e300, R.tot + g); R.t += dt }
@@ -52,7 +52,7 @@ function step(ch, show) { const c = town.place(ch); S.run.log = town.log; if (sh
 const say = t => { news.push(t); const e = $('line'); e.textContent = t; e.style.animation = 'none'; e.offsetWidth; e.style.animation = ''; if (tab === 'town') draw() };
 function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...S, at: Date.now() })) } catch (e) { } }
 function theme(site) { const c = CLIMES[site.clime], r = document.documentElement.style; r.setProperty('--s', c.sheet); r.setProperty('--s2', c.sheet2); r.setProperty('--ac', c.accent) }
-function open(run) { town = new Town(makeSite(run.seed, run.land, run.clime)); for (const ch of run.log) town.place(ch); }
+function open(run) { town = new Town(makeSite(run.seed, run.land, run.clime, run.map)); for (const ch of run.log) town.place(ch); }
 function show(t) { V.load(t); V.orbit.tx = V.orbit.tz = 0; V.orbit.dist = V.orbit.want * 1.35; theme(t.site); $('name').textContent = t.site.name }
 function start(run) { S.run = run; preview = null; view = null; queue = []; news = []; open(run); calc(); if (!run.log) { step('A', false); R0() } show(town); draw() }
 const R0 = () => { grow(4, false); S.run.grown = Math.max(S.run.grown, 4) };
@@ -121,8 +121,8 @@ function visitor() {
 }
 function hideOffer() { $('offer').hidden = true; $('visit').hidden = true; offer = null; S.run.visit = (80 + Math.random() * 60) / M.visit }
 // ---- moving on
-function scout() { const n = 3 + up('scout'), L = shuffle(Math.random, Object.keys(LANDS)), C2 = shuffle(Math.random, Object.keys(CLIMES).filter(c => c !== town.site.clime)); sites = Array.from({ length: n }, (_, i) => makeSite(Math.floor(Math.random() * 2 ** 31), L[i % 6], C2[i % 5])); preview = null; mate = 0; draw() }
-function settle() { const s = sites[preview], g = gain(), old = town, pal = S.run.folk[mate]; show(old); V.orbit.dist = V.orbit.want; V.time(.27); V.frame(.001); let pic = ''; try { pic = V.snap() } catch (e) { } S.past.unshift({ seed: S.run.seed, land: S.run.land, clime: S.run.clime, log: S.run.log, name: old.site.name, ppl: M.ppl, marks: old.marks.length, pic }); S.past = S.past.slice(0, 40); S.n++; S.stories += g; S.told += g; sites = null; tab = 'trades'; const run = newRun(s.seed, s.land, s.clime); if (pal) { pal.y = Math.min(pal.y, 50); run.folk = [pal] } heat = 0; start(run); say(pal ? `${s.name}. ${pal.n} lights the first fire.` : `${s.name}. Nothing here yet but a crossroads and a fire.`); save() }
+function scout() { const n = 3 + up('scout'), L = shuffle(Math.random, Object.keys(LANDS)), C2 = shuffle(Math.random, Object.keys(CLIMES).filter(c => c !== town.site.clime)); sites = Array.from({ length: n }, (_, i) => makeSite(Math.floor(Math.random() * 2 ** 31), L[i % 6], C2[i % 5], 2)); preview = null; mate = 0; draw() }
+function settle() { const s = sites[preview], g = gain(), old = town, pal = S.run.folk[mate]; show(old); V.orbit.dist = V.orbit.want; V.time(.27); V.frame(.001); let pic = ''; try { pic = V.snap() } catch (e) { } S.past.unshift({ seed: S.run.seed, land: S.run.land, clime: S.run.clime, map: S.run.map, log: S.run.log, name: old.site.name, ppl: M.ppl, marks: old.marks.length, pic }); S.past = S.past.slice(0, 40); S.n++; S.stories += g; S.told += g; sites = null; tab = 'trades'; const run = newRun(s.seed, s.land, s.clime); if (pal) { pal.y = Math.min(pal.y, 50); run.folk = [pal] } heat = 0; start(run); say(pal ? `${s.name}. ${pal.n} lights the first fire.` : `${s.name}. Nothing here yet but a crossroads and a fire.`); save() }
 
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset, id = b.id;
@@ -132,8 +132,8 @@ document.addEventListener('click', e => {
   if (d.u) { const u = SONGS.find(x => x.id === d.u), c = u.c(up(u.id)); if (S.stories >= c && up(u.id) < u.max) { S.stories -= c; S.up[u.id] = up(u.id) + 1; calc(); draw(); save() } return }
   if (id === 'stoke') return stoke(); if (id === 'fund') { fund(); return tick() } if (d.c) return choose(d.c); if (d.f) { mate = +d.f; return draw() }
   if (id === 'go') return scout(); if (id === 'back') { sites = null; if (preview !== null) { preview = null; show(town) } return draw() }
-  if (d.s) { preview = +d.s; show(new Town(sites[preview])); V.orbit.want = V.orbit.dist = 210 * Math.max(1, .8 / ($('c').clientWidth / $('c').clientHeight)); V.orbit.user = 1; return draw() } if (id === 'settle') return settle();
-  if (d.p) { view = +d.p; const q = S.past[view], t = new Town(makeSite(q.seed, q.land, q.clime)); for (const ch of q.log) t.place(ch); show(t); return draw() } if (id === 'home') { view = null; show(town); return draw() }
+  if (d.s) { preview = +d.s; show(new Town(sites[preview])); V.orbit.want = V.orbit.dist = 3.5 * sites[preview].rad * Math.max(1, .8 / ($('c').clientWidth / $('c').clientHeight)); V.orbit.user = 1; return draw() } if (id === 'settle') return settle();
+  if (d.p) { view = +d.p; const q = S.past[view], t = new Town(makeSite(q.seed, q.land, q.clime, q.map)); for (const ch of q.log) t.place(ch); show(t); return draw() } if (id === 'home') { view = null; show(town); return draw() }
   if (id === 'look') { $('app').classList.toggle('look'); set('look', $('app').classList.contains('look') ? 'Back to work' : 'Look around'); return size() }
   if (id === 'visit' && offer) { $('offer').innerHTML = `<b>${offer.who[0]}</b><p>${offer.who[1]}</p><div class="two">${offer.o.map((o, i) => `<button class="wide" data-o="${i}">${o.d}</button>`).join('')}</div>`; $('offer').hidden = false; $('visit').hidden = true; return }
   if (d.o && offer) { if (offer.met) S.met[offer.met] = (S.met[offer.met] || 0) + 1; offer.o[+d.o].f(); hideOffer(); return tick() }

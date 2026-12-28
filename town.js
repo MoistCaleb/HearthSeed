@@ -86,11 +86,14 @@ function mkHeight(s) {
 function corners(o, m = 0) { const c = Math.cos(o.a), s = Math.sin(o.a), w = o.w / 2 + m, d = o.d / 2 + m; return [[-w, -d], [w, -d], [w, d], [-w, d]].map(([x, z]) => [o.x + x * c + z * s, o.z - x * s + z * c]) }
 function hit(a, b, m = 0) {
   const R = (Math.hypot(a.w, a.d) + Math.hypot(b.w, b.d)) / 2 + m; if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 > R * R) return false;
-  const A = corners(a, m), B = corners(b);
-  for (const q of [a.a, b.a]) for (const [ax, az] of [[Math.cos(q), -Math.sin(q)], [Math.sin(q), Math.cos(q)]]) {
-    let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9;
-    for (const p of A) { const k = p[0] * ax + p[1] * az; if (k < a0) a0 = k; if (k > a1) a1 = k }
-    for (const p of B) { const k = p[0] * ax + p[1] * az; if (k < b0) b0 = k; if (k > b1) b1 = k }
+  // the four corners of each, then a gap along any side. Written out flat because this runs millions of times
+  const c = Math.cos(a.a), s = Math.sin(a.a), w = a.w / 2 + m, d = a.d / 2 + m, e = Math.cos(b.a), f = Math.sin(b.a), v = b.w / 2, u = b.d / 2;
+  const x0 = a.x + -w * c + -d * s, z0 = a.z - -w * s + -d * c, x1 = a.x + w * c + -d * s, z1 = a.z - w * s + -d * c, x2 = a.x + w * c + d * s, z2 = a.z - w * s + d * c, x3 = a.x + -w * c + d * s, z3 = a.z - -w * s + d * c;
+  const X0 = b.x + -v * e + -u * f, Z0 = b.z - -v * f + -u * e, X1 = b.x + v * e + -u * f, Z1 = b.z - v * f + -u * e, X2 = b.x + v * e + u * f, Z2 = b.z - v * f + u * e, X3 = b.x + -v * e + u * f, Z3 = b.z - -v * f + u * e;
+  for (let q = 0; q < 4; q++) {
+    const ax = q === 0 ? c : q === 1 ? s : q === 2 ? e : f, az = q === 0 ? -s : q === 1 ? c : q === 2 ? -f : e;
+    const p0 = x0 * ax + z0 * az, p1 = x1 * ax + z1 * az, p2 = x2 * ax + z2 * az, p3 = x3 * ax + z3 * az, q0 = X0 * ax + Z0 * az, q1 = X1 * ax + Z1 * az, q2 = X2 * ax + Z2 * az, q3 = X3 * ax + Z3 * az;
+    const a0 = Math.min(p0, p1, p2, p3), a1 = Math.max(p0, p1, p2, p3), b0 = Math.min(q0, q1, q2, q3), b1 = Math.max(q0, q1, q2, q3);
     if (a1 < b0 || b1 < a0) return false;
   }
   return true;
@@ -195,7 +198,7 @@ class Town {
   }
   // open ground close to a street, facing it, with a path to it
   off(r, w, d, reach) {
-    for (let t = 0; t < 260; t++) {
+    for (let t = 0; t < 140; t++) {
       const n = pick(r, this.nodes), g = r() * 6.283, k = 3 + r() * reach, x = n.x + Math.sin(g) * k, z = n.z + Math.cos(g) * k; if (Math.hypot(x, z) > this.rad - 3 - Math.max(w, d) / 2) continue; let b = [0, 0, 0, 1e9], bs; for (const s of this.segs) { if (s.bridge) continue; const q = this.near(s, x, z); if (q[3] < b[3]) { b = q; bs = s } } if (!bs || b[3] < d / 2) continue;
       const o = { x, z, a: Math.atan2(b[1] - x, b[2] - z), w, d }; if (this.hearth && hit(o, this.hearth, .3) || this.hitsB(o, .15) || this.hitsS(o, .15) || this.ring && this.ring.some(g => hit(o, g, .3))) continue; let lo = 1e9, hi = -1e9; for (const c of corners(o)) { const h = this.h(c[0], c[1]); lo = Math.min(lo, h); hi = Math.max(hi, h) } if (lo < .55 || hi - lo > (w > 6 ? 4 : 2)) continue;
       if (!this.path(o, d / 2 + reach)) continue; o.y = this.h(x, z); o.lo = lo; o.street = bs.name; return o;
@@ -234,7 +237,7 @@ class Town {
       return;
     }
     const roadP = ch === 'w' ? .55 : ch === 's' ? .45 : .32; if (r() < roadP) this.road(r);
-    if (S.v2) { let n = 0; for (let k = this.nodes.length - 1; k >= 0 && n < 1; k--) if (this.join(k)) n++ }
+    if (S.v2) { let n = 0; const N = this.nodes.length; for (let k = 0; k < Math.min(N, 24) && n < 1; k++) if (this.join((i * 24 + k) % N)) n++ }
     if (this.age && r() < .34) this.detail(r);
     if (this.choice && --this.nextX < 0) { const X = CHOICES[this.choice].b[this.xs]; this.nextX = 16; if (X) { this.xs++; if (this.big(r, X, 'x', 20)) return } }
     if (this.age === 2 && S.ring && this.ringKind === 1 && i > this.turn + 55) { this.ring = null; return this.wall(r) }
@@ -256,8 +259,8 @@ class Town {
       this.news.push([, `The ${best.fam}s trade their hut for a cottage on ${best.street}.`, `The ${best.fam}s add an upper floor on ${best.street}.`, `The ${best.fam} house on ${best.street} is rebuilt in stone.`, `The ${best.fam}s now have the tallest house on ${best.street}.`][best.level]); return true;
     };
     if (r() < up && raise()) return;
-    const w = 2.4 + r() * 1.2, d = 2.8 + r() * 1.3, o = this.seek(r, w, d, ch === 's' ? 34 : 12, null, S.v2 ? 8 : 4) || this.open(r, w, d, 9) || this.open(r, 2.4, 2.8, 22);
-    if (!o) { if (!raise()) this.road(r); return }
+    const w = 2.4 + r() * 1.2, d = 2.8 + r() * 1.3, full = S.v2 && i < this.full, o = full ? null : this.seek(r, w, d, ch === 's' ? 34 : 12, null, S.v2 ? 8 : 4) || this.open(r, w, d, 9) || this.open(r, 2.4, 2.8, 22);
+    if (!o) { if (S.v2 && !full) this.full = i + 7; if (!raise()) this.road(r); return }
     this.add(o, { kind: 'h', level: Math.floor(r() * Math.max(1, cap - .4)), fam: pick(r, FAM), year: this.year, v: r() }); if (this.age === 1 && i < 9) o.tent = 1; if (this.age === 2) o.level = Math.max(1, o.level);
     this.news.push(pick(r, [`The ${o.fam}s settle on ${o.street}.`, `A new roof on ${o.street}, for the ${o.fam}s.`, `The ${o.fam}s arrive with a cart and a goat.`, `${o.street} gets a new neighbour: the ${o.fam}s.`]));
   }
