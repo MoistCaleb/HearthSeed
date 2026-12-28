@@ -63,7 +63,7 @@ function grow(n, show) { // let the town take n steps
   const R = S.run; for (let i = 0; i < n; i++) { let ch; while (queue.length && !ch) ch = town.step(+queue.shift()); if (!ch) { if (R.grown >= wants()) return i; ch = R.mood; R.grown++ } step(ch, show) } return n
 }
 function step(ch, show) { const c = town.place(ch); S.run.log = town.log; if (show) { V.change(c.changes); const t = c.news.at(-1); if (t) say(t) } else if (c.news.length) news.push(...c.news.slice(-1)); news = news.slice(-14); calc() }
-const say = t => { news.push(t); const e = $('line'); e.textContent = t; e.style.animation = 'none'; e.offsetWidth; e.style.animation = ''; if (tab === 'town') draw() };
+const say = t => { t = t.replace(/The (\w+[^s])ss\b/, 'The $1s'); news.push(t); const e = $('line'); e.textContent = t; e.style.animation = 'none'; e.offsetWidth; e.style.animation = ''; if (tab === 'town') draw() };
 function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...S, at: Date.now() })) } catch (e) { } }
 function theme(site) { const c = CLIMES[site.clime], r = document.documentElement.style; r.setProperty('--s', c.sheet); r.setProperty('--s2', c.sheet2); r.setProperty('--ac', c.accent) }
 function open(run) { town = new Town(makeSite(run.seed, run.land, run.clime, run.map)); for (const ch of run.log) town.place(ch); }

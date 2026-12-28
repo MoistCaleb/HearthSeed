@@ -173,8 +173,8 @@ V.fleet = (n, quiet) => { lanes ??= findLanes(); if (!lanes || n === home) retur
 V.sea = () => (lanes ??= findLanes() || false) && !!lanes.sea;
 function sail(dt) {
   for (let i = fleet.length - 1; i >= 0; i--) { const f = fleet[i], go = f.to - f.d, v = Math.min(Math.abs(go), dt * (lanes.sea ? 3.2 : 2.6)); f.d += Math.sign(go) * v; if (f.to > 0 && f.d >= f.to - .01) { group.remove(f.m); f.m.geometry.dispose(); fleet.splice(i, 1); continue }
-    const [x, z, a] = along(lanes.pts, f.d), side = (f.slot - .5) * (lanes.sea ? 3.6 : 1.1) * Math.max(0, 1 - f.d / 9), k = smooth(0, 6, lanes.len - f.d); f.m.scale.setScalar(Math.max(.01, k) * (lanes.sea ? 1 : 1.15)); f.turn = f.turn === undefined ? a : f.turn; const want = go < -.05 ? a + Math.PI : a, df = Math.atan2(Math.sin(want - f.turn), Math.cos(want - f.turn)); f.turn += df * Math.min(1, dt * 1.6);
-    f.m.position.set(x + Math.cos(a) * side, lanes.sea ? Math.sin(gust * 1.1 + f.slot) * .08 : town.h(x, z) + .15, z - Math.sin(a) * side); f.m.rotation.set(0, f.turn, lanes.sea ? Math.sin(gust * .8 + f.slot * 2) * .035 : 0) }
+    const [x, z, a] = along(lanes.pts, f.d), side = (f.slot - .5) * (lanes.sea ? 5.4 : 1.1) * Math.max(0, 1 - f.d / 9), k = smooth(0, 6, lanes.len - f.d); f.m.scale.setScalar(Math.max(.01, k) * (lanes.sea ? 1 : 1.15)); f.turn = f.turn === undefined ? a : f.turn; const want = go < -.05 ? a + Math.PI : a, df = Math.atan2(Math.sin(want - f.turn), Math.cos(want - f.turn)); f.turn += df * Math.min(1, dt * 1.6);
+    f.m.position.set(x + Math.cos(a) * side, lanes.sea ? .1 + Math.sin(gust * 1.1 + f.slot) * .08 : town.h(x, z) + .15, z - Math.sin(a) * side); f.m.rotation.set(0, f.turn, lanes.sea ? Math.sin(gust * .8 + f.slot * 2) * .035 : 0) }
 }
 // ---- the floating camera: a run of shots, each { l: seconds, at(t from 0 to 1): puts the camera }, with a fade between
 let film = null; const AIM = new T3.Vector3;
