@@ -39,10 +39,10 @@ class Geo { // collects coloured triangles in world space
 V.Geo = Geo; // for the art files and the gallery
 
 // Which art piece draws a building. Homes vary by a hash of the building's own number, so a street is mixed.
-const HOMES = [['hut-long', 'hut-round', 'hut-long'], ['cottage', 'cottage-lean', 'cottage-yard', 'cottage'], ['timber-house', 'timber-shop', 'timber-house'], ['stone-house', 'stone-hall', 'stone-house'], ['town-house', 'merchant-house', 'town-house']], TRADEART = ['wood', 'farm', 'mill', 'smith', 'merchant', 'mason', 'scholar'];
+const HOMES = [['hut-long', 'hut-round', 'hut-long'], ['cottage', 'cottage-lean', 'cottage-yard', 'cottage'], ['timber-house', 'timber-shop', 'timber-house'], ['stone-house', 'stone-hall', 'stone-house'], ['town-house', 'merchant-house', 'town-house'], ['ren-house', 'ren-shop', 'ren-house', 'ren-tall', 'ren-gable']], WIDE_HOMES = ['ren-palazzo', 'ren-villa'], TRADEART = ['wood', 'farm', 'mill', 'smith', 'merchant', 'mason', 'scholar', 'weaver', 'shipwright', 'printer', 'banker', 'architect'];
 function pieceOf(b) {
-  if (b.kind === 'h') { const L = HOMES[b.level]; if (b.tent) return 'tent'; if (!b.level && site.round) return b.v * 97 % 1 < .7 ? 'hut-round' : 'hut-long'; return L[Math.floor(b.v * 9973 % 1 * L.length)] }
-  if (b.kind === 'm') return 'mark-' + b.id; if (b.kind[0] === 't') return TRADEART[+b.kind[1]] + '-' + (b.tier || TIER0[+b.kind[1]]); return b.id;
+  if (b.kind === 'h') { const L = HOMES[b.level]; if (b.tent) return 'tent'; if (b.wide) return WIDE_HOMES[b.v < .6 ? 0 : 1]; if (!b.level && site.round) return b.v * 97 % 1 < .7 ? 'hut-round' : 'hut-long'; return L[Math.floor(b.v * 9973 % 1 * L.length)] }
+  if (b.kind === 'm') return 'mark-' + b.id; if (b.kind[0] === 't') return TRADEART[+b.kind.slice(1)] + '-' + (b.tier || TIER0[+b.kind.slice(1)]); return b.id;
 }
 
 let rd, scene, cam, sun, hemi, mat, matW, town, site, C, batches, dirty = new Set, geos = new Map, pops = [], trees, treeMat, infra, infraW, terrain, sails = [], walkers, wk = [], smoke, sm = [], boats = [], shadowT = 0, group, gust = 0, fireMesh, wallFire = [[], []], hearth, lamp, halo, heat = 0, sparks, sp = [], waves = [], matF;
@@ -58,7 +58,7 @@ V.init = (canvas, still) => {
   mat = new T3.MeshLambertMaterial({ vertexColors: true }); matW = new T3.MeshBasicMaterial({ color: '#3d4650' }); matF = new T3.MeshBasicMaterial({ vertexColors: true, side: T3.DoubleSide }); group = new T3.Group; scene.add(group); controls(canvas);
 };
 V.load = (t) => { // draw a whole town at once
-  town = t; site = t.site; { const c = sun.shadow.camera; c.left = c.bottom = -t.rad - 6; c.right = c.top = t.rad + 6; c.updateProjectionMatrix() } C = CLIMES[site.clime]; group.traverse(o => { if (o.geometry) o.geometry.dispose() }); group.clear(); geos.clear(); pops = []; sails = []; dirty.clear(); sm = []; wk = []; boats = []; waves = []; sp = []; infra = null;
+  town = t; site = t.site; { const c = sun.shadow.camera; c.left = c.bottom = -t.rad - 6; c.right = c.top = t.rad + 6; c.updateProjectionMatrix() } C = CLIMES[site.clime]; group.traverse(o => { if (o.geometry) o.geometry.dispose() }); group.clear(); geos.clear(); pops = []; sails = []; dirty.clear(); sm = []; wk = []; boats = []; waves = []; sp = []; infra = null; fleet = []; lanes = null; home = 0;
   land(); plant(); batches = Array.from({ length: NB }, () => { const a = mesh(buf([], []), mat), b = mesh(buf([]), matW, 0); group.add(a, b); return [a, b] });
   fireMesh = mesh(buf([], []), matF, 0); group.add(fireMesh); hearth = null; for (const b of t.b) addB(b, false); kindle(false); for (let i = 0; i < NB; i++) bake(i); roads(); fires(); hideTrees(); glow();
   const pg = new Geo; pg.cyl(0, 0, 0, .17, .12, .5, 6, '#ffffff'); pg.k = 1; pg.cyl(0, .5, 0, .13, .1, .22, 6, '#e8b894'); walkers = new T3.InstancedMesh(buf(pg.p, pg.c), mat, 80); walkers.castShadow = true; walkers.frustumCulled = false; walkers.count = 0; const cs = ['#b8402e', '#2f6f86', '#d9a137', '#6d4c86', '#4f7a42', '#e8dcc4', '#7c4a30']; for (let i = 0; i < 80; i++) walkers.setColorAt(i, col(cs[i % 7])); group.add(walkers);
@@ -91,11 +91,12 @@ function addB(b, anim) {
   if (b.sails) { const g = new Geo; ART.sails(g, { wood: site.wood }); const m = mesh(buf(g.p, g.c), mat), h = new T3.Group; h.position.set(b.x, b.y, b.z); h.rotation.y = b.a; m.position.set(0, b.sails.y, b.sails.z); h.add(m); group.add(h); sails.push({ b, m, h }) }
   if (anim) { G.pop = 1; if (old) { dirty.add(G.s) } const a = mesh(buf(G.p, G.c), mat), w = mesh(buf(G.w), matW, 0), f = mesh(buf(G.f, G.fc), matF, 0), o = new T3.Group; a.position.set(-b.x, -b.y, -b.z); w.position.copy(a.position); f.position.copy(a.position); o.add(a, w, f); o.position.set(b.x, b.y, b.z); group.add(o); pops.push({ b, G, o, t: 0, from: old ? .55 : 0 }); puff(b) }
 }
+function dropB(b) { const G = geos.get(b), h = sails.findIndex(s => s.b === b); if (h >= 0) { const s = sails.splice(h, 1)[0]; group.remove(s.h); s.m.geometry.dispose() } waves = waves.filter(w => w.b !== b); if (!G) return; geos.delete(b); for (let i = pops.length - 1; i >= 0; i--) if (pops[i].b === b) { group.remove(pops[i].o); pops[i].o.children.forEach(m => m.geometry.dispose()); pops.splice(i, 1) } dirty.add(G.s); puff(b) }
 // all the fires in town are one mesh
 function fires() { const p = [...wallFire[0]], c = [...wallFire[1]]; for (const G of geos.values()) if (!G.pop && G.f.length) { for (const v of G.f) p.push(v); for (const v of G.fc) c.push(v) } fireMesh.geometry.dispose(); fireMesh.geometry = buf(p, c); fireMesh.visible = p.length > 0 }
 // the hearth at the first crossroads. Towns from before it existed get one if nothing was built in the way
 function kindle(anim) {
-  const id = 'hearth-' + (town.age === 1 ? town.b.length > 16 ? 2 : 1 : 3); if (hearth && hearth.id === id) return; const y = town.h(0, 0), b = hearth || { x: 0, z: 0, y, a: town.a0, w: 3.6, d: 3.6, lo: y - .5, v: .37, kind: 'f', name: 'The hearth' };
+  const id = 'hearth-' + (town.age === 3 ? 4 : town.age === 1 ? town.b.length > 16 ? 2 : 1 : 3); if (hearth && hearth.id === id) return; const y = town.h(0, 0), b = hearth || { x: 0, z: 0, y, a: town.a0, w: 3.6, d: 3.6, lo: y - .5, v: .37, kind: 'f', name: 'The hearth' };
   if (!hearth && !town.hearth && town.b.some(q => hit(b, q, -.3))) return; b.id = id; hearth = b; addB(b, anim);
 }
 let haloTex; function glow() {
@@ -108,20 +109,22 @@ V.stoke = n => { if (hearth) for (let i = 0; i < n && sp.length < 90; i++) { con
 V.warm = v => { heat = v }; V.cheer = () => { const b = pick(Math.random, town.b); if (b) for (let i = 0; i < 7 && sp.length < 90; i++) sp.push({ x: b.x, y: b.y + 3, z: b.z, vx: (Math.random() - .5) * 4, vy: 3 + Math.random() * 3, vz: (Math.random() - .5) * 4, t: 0, l: 1.3 }) };
 function bake(i) { const L = []; let n = 0, m = 0; for (const G of geos.values()) if (G.s === i && !G.pop) { L.push(G); n += G.p.length; m += G.w.length } const p = new Float32Array(n), c = new Float32Array(n), w = new Float32Array(m); n = m = 0; for (const G of L) { p.set(G.p, n); c.set(G.c, n); w.set(G.w, m); n += G.p.length; m += G.w.length } const [a, b] = batches[i]; a.geometry.dispose(); b.geometry.dispose(); a.geometry = buf(p, c); b.geometry = buf(w); a.visible = n > 0; b.visible = m > 0 }
 function roads() {
-  if (infra) { group.remove(infra, infraW); infra.geometry.dispose(); infraW.geometry.dispose() } const g = new Geo, H = town.h, st = site.stone, paved = town.b.length > 55, y = (x, z) => H(x, z) + .13;
+  if (infra) { group.remove(infra, infraW); infra.geometry.dispose(); infraW.geometry.dispose() } const g = new Geo, H = town.h, st = site.stone, paved = town.b.length > 55, late = town.age === 3, PAVE = late ? 44 : 24, y = (x, z) => H(x, z) + .13;
   const strip = (s, col1, wd, lift) => { const p = town.nodes[s.p], q = town.nodes[s.q], n = Math.max(3, Math.ceil(s.rect.d / 1)), nx = Math.cos(s.rect.a) * wd / 2, nz = -Math.sin(s.rect.a) * wd / 2; for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, P = (t, m) => { const x = lerp(p.x, q.x, t) + nx * m, z = lerp(p.z, q.z, t) + nz * m; return [x, y(x, z) + lift, z] }; for (const [u, v] of [[-1, 0], [0, 1]]) g.quad(P(a, u), P(b, u), P(b, v), P(a, v), col1) } };
   const pv = new T3.Color(site.stone).lerp(new T3.Color(C.road), .45).getHex(), pc = '#' + pv.toString(16).padStart(6, '0');
+  const put = (id, x, z, a, w, d, v) => { let lo = 1e9; const o = { x, z, a, w, d, y: H(x, z), v }; for (const c of corners(o)) lo = Math.min(lo, H(c[0], c[1])); o.lo = Math.min(lo, o.y); g.set(x, o.y, z, a); ART.draw(id, g, o, site, H); g.set(0, 0, 0, 0) };
   town.segs.forEach((s, i) => {
-    const p = town.nodes[s.p], q = town.nodes[s.q], near = Math.hypot(s.rect.x, s.rect.z) < 24;
+    const p = town.nodes[s.p], q = town.nodes[s.q], near = Math.hypot(s.rect.x, s.rect.z) < PAVE;
     if (s.bridge) { const n = Math.max(4, Math.round(s.rect.d / .9)), y0 = H(p.x, p.z) + .15, y1 = H(q.x, q.z) + .15; for (let k = 0; k < n; k++) { const a = (k + .5) / n, x = lerp(p.x, q.x, a), z = lerp(p.z, q.z, a), Y = lerp(y0, y1, a) + Math.sin(a * Math.PI) * 1.1; g.set(x, Y, z, s.rect.a); g.box(0, -.45, 0, s.w, .45, s.rect.d / n + .12, st); for (const m of [-1, 1]) g.box(m * s.w / 2, -.45, 0, .22, 1, s.rect.d / n + .12, st); if (k % 4 === 2) { g.box(0, -Y - 2.4, 0, s.w - .2, Y + 2, .8, st) } } g.set(0, 0, 0, 0) }
     else { strip(s, paved && near ? pc : C.road, s.w, 0) }
-    if (paved && i % 2 === 0 && near && !s.bridge) { const x = s.rect.x + Math.cos(s.rect.a) * (s.w / 2 + .1), z = s.rect.z - Math.sin(s.rect.a) * (s.w / 2 + .1); g.set(x, H(x, z), z, s.rect.a); g.box(0, 0, 0, .1, 1.5, .1, '#3d322c'); g.box(0, 1.5, 0, .3, .08, .3, '#3d322c'); for (let f = 0; f < 4; f++) g.win(f, 0, 1.6, .1, .2, .28, '#3d322c'); g.box(0, 1.9, 0, .32, .1, .32, '#3d322c'); g.set(0, 0, 0, 0) }
+    if (paved && i % (late ? 4 : 2) === 0 && near && !s.bridge) { const x = s.rect.x + Math.cos(s.rect.a) * (s.w / 2 + .1), z = s.rect.z - Math.sin(s.rect.a) * (s.w / 2 + .1); if (late) { put('lamp-3', x, z, s.rect.a, 1, 1, .3); return } g.set(x, H(x, z), z, s.rect.a); g.box(0, 0, 0, .1, 1.5, .1, '#3d322c'); g.box(0, 1.5, 0, .3, .08, .3, '#3d322c'); for (let f = 0; f < 4; f++) g.win(f, 0, 1.6, .1, .2, .28, '#3d322c'); g.box(0, 1.9, 0, .32, .1, .32, '#3d322c'); g.set(0, 0, 0, 0) }
   });
-  for (const nd of town.nodes) { if (H(nd.x, nd.z) < .5) continue; const R = nd === town.nodes[0] ? 1.9 : nd.k > 2 ? 1.25 : .95, c = paved && Math.hypot(nd.x, nd.z) < 24 ? pc : C.road, A = g.ring(nd.x, nd.z, R, 9); for (let i = 0; i < 9; i++) { const a = A[i], b = A[(i + 1) % 9]; g.tri([nd.x, y(nd.x, nd.z) + .012, nd.z], [a[0], y(a[0], a[1]) + .012, a[1]], [b[0], y(b[0], b[1]) + .012, b[1]], c) } }
+  for (const nd of town.nodes) { if (H(nd.x, nd.z) < .5) continue; const R = nd === town.nodes[0] ? 1.9 : nd.k > 2 ? 1.25 : .95, c = paved && Math.hypot(nd.x, nd.z) < PAVE ? pc : C.road, A = g.ring(nd.x, nd.z, R, 9); for (let i = 0; i < 9; i++) { const a = A[i], b = A[(i + 1) % 9]; g.tri([nd.x, y(nd.x, nd.z) + .012, nd.z], [a[0], y(a[0], a[1]) + .012, a[1]], [b[0], y(b[0], b[1]) + .012, b[1]], c) } }
   if (town.ring) { // art pieces: +x faces out, d runs along the wall
-    const [wa, ga, to, gd] = town.ringKind === 1 ? ['palisade', 'palisade-gate', 'palisade-tower', 4.4] : ['stone-wall', 'stone-gate', 'stone-tower', 5];
-    const put = (id, x, z, a, w, d, v) => { let lo = 1e9; const o = { x, z, a, w, d, y: H(x, z), v }; for (const c of corners(o)) lo = Math.min(lo, H(c[0], c[1])); o.lo = Math.min(lo, o.y); g.set(x, o.y, z, a); ART.draw(id, g, o, site, H); g.set(0, 0, 0, 0) }, gates = new Set(town.ring.filter(R => town.segs.some(s => hit(R, s.rect, 0))));
-    for (const R of town.ring) { const a = R.a + Math.PI, v = (R.i * .618 + .1) % 1; if (!gates.has(R)) put(wa, R.x, R.z, a, 1.6, R.d + .15, v); else { put(ga, R.x, R.z, a, 2, gd, v); const rest = (R.d - gd) / 2; if (rest > .4) for (const m of [-1, 1]) { const k = m * (gd / 2 + rest / 2); put(wa, R.x + Math.sin(R.a) * k, R.z + Math.cos(R.a) * k, a, 1.6, rest + .1, v) } }
+    const [wa, ga, to, gd] = town.ringKind === 3 ? ['ren-wall', 'ren-gate', 'ren-bastion', 5] : town.ringKind === 1 ? ['palisade', 'palisade-gate', 'palisade-tower', 4.4] : ['stone-wall', 'stone-gate', 'stone-tower', 5];
+    const gates = new Set(town.ring.filter(R => town.segs.some(s => hit(R, s.rect, 0))));
+    if (town.ringKind === 3) { let last = -9; for (const R of [...gates].sort((a, b) => a.i - b.i)) { if (R.i - last < 4) { gates.delete(R); R.open = 1 } else { last = R.i; R.open = 0 } } } // streets too close to the last gate just pass through a gap
+    for (const R of town.ring) { if (R.open && town.ringKind === 3 && !gates.has(R)) continue; const a = R.a + Math.PI, v = (R.i * .618 + .1) % 1; if (!gates.has(R)) put(wa, R.x, R.z, a, 1.6, R.d + .15, v); else { put(ga, R.x, R.z, a, 2, gd, v); const rest = (R.d - gd) / 2; if (rest > .4) for (const m of [-1, 1]) { const k = m * (gd / 2 + rest / 2); put(wa, R.x + Math.sin(R.a) * k, R.z + Math.cos(R.a) * k, a, 1.6, rest + .1, v) } }
       if (R.i % 5 === 0 && ![...gates].some(q => Math.hypot(q.x - R.p.x, q.z - R.p.z) < gd * .8)) put(to, R.p.x, R.p.z, a, 2.4, 2.4, v) }
   }
   wallFire = [g.f, g.fc];
@@ -129,7 +132,7 @@ function roads() {
   infra = mesh(gm, V.two || (V.two = new T3.MeshLambertMaterial({ vertexColors: true, side: T3.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }))); infraW = mesh(buf(g.w), matW, 0); group.add(infra, infraW);
 }
 function puff(b) { for (let i = 0; i < 6; i++) sm.push({ x: b.x + (Math.random() - .5) * b.w, y: b.y + .3, z: b.z + (Math.random() - .5) * b.d, t: 0, l: 1.1, s: 1.5, up: .9 }) }
-V.change = (list) => { let rd2 = 0; for (const c of list) { if (c.k === 'road' || c.k === 'wall') rd2 = 1; if (c.wait) waves.push({ t: c.wait, b: c.b }); else if (c.k === 'add' || c.k === 'up') addB(c.b, true) } kindle(true); if (rd2 || town.b.length === 56) { roads(); fires() } hideTrees(); if (!orbit.user) orbit.want = fit(); rd.shadowMap.needsUpdate = true };
+V.change = (list) => { let rd2 = 0; for (const c of list) { if (c.k === 'road' || c.k === 'wall') rd2 = 1; if (c.wait) waves.push({ t: c.wait, b: c.b }); else if (c.k === 'gone') dropB(c.b); else if (c.k === 'add' || c.k === 'up') addB(c.b, true) } kindle(true); if (rd2 || town.b.length === 56) { roads(); fires() } hideTrees(); if (!orbit.user) orbit.want = fit(); rd.shadowMap.needsUpdate = true };
 let clock = .3; V.time = v => { if (v !== undefined) clock = v; return clock };
 const N1c = new T3.Color('#2a3f6e'), DU = new T3.Color('#f08a5a'), tmp = new T3.Color, tmp2 = new T3.Color;
 function sky() {
@@ -150,10 +153,29 @@ V.frame = (dt, live = 1) => {
   if (live && Math.random() < dt * 9) { const G = pick(Math.random, [...geos.values()].filter(g => g.smoke.length)); if (G && sm.length < 55) { const q = pick(Math.random, G.smoke); sm.push({ x: q[0], y: q[1], z: q[2], t: 0, l: 4.5, s: 1, up: 1 }) } }
   sm = sm.filter(p => (p.t += dt) < p.l); sm.slice(0, 60).forEach((p, i) => { const k = p.t / p.l; D3.position.set(p.x + k * p.up * 1.6, p.y + k * p.up * 3.2, p.z + k * .6); D3.rotation.set(k * 2, i, 0); D3.scale.setScalar(p.s * Math.sin(Math.min(1, k * 1.15 + .12) * Math.PI) * .95 + .01); D3.updateMatrix(); smoke.setMatrixAt(i, D3.matrix) }); smoke.count = Math.min(60, sm.length); smoke.instanceMatrix.needsUpdate = true;
   for (const b of boats) { b.position.y = -.05 + Math.sin(gust * 1.3 + b.userData.p) * .07; b.rotation.z = Math.sin(gust + b.userData.p) * .05 }
+  sail(dt);
   if ((shadowT += dt) > .6) { shadowT = 0; rd.shadowMap.needsUpdate = true }
   if (film) { shoot(dt); rd.render(scene, cam); return }
   const O = orbit; if (gust - (O.last || -9) > 6 && !V.calm) O.az += dt * .025; O.dist += (O.want - O.dist) * Math.min(1, dt * 2.5); const y = town.h(O.tx, O.tz); O.ty += (Math.max(0, y) - O.ty) * Math.min(1, dt * 3); cam.position.set(O.tx + Math.sin(O.az) * Math.sin(O.pol) * O.dist, O.ty + Math.cos(O.pol) * O.dist, O.tz + Math.cos(O.az) * Math.sin(O.pol) * O.dist); cam.lookAt(O.tx, O.ty + 1, O.tz); rd.render(scene, cam);
 };
+// ---- ships and caravans. V.fleet(n) is how many are at home; more or fewer than last time and one is seen coming or going
+let fleet = [], lanes = null, home = 0;
+const vessel = () => { const g = new Geo, id = lanes.sea ? 'galleon' : 'coach', P = ART.list[id]; ART.draw(id, g, { x: 0, y: 0, z: 0, a: 0, w: P.w, d: P.d, lo: 0, v: .2 + fleet.length * .23 }, site, () => 0); const m = mesh(buf(g.p, g.c), mat); if (!lanes.sea) m.scale.setScalar(1.15); group.add(m); return m };
+// where they wait and the way out of the picture: open water if a ship can get anywhere, otherwise the longest road
+function findLanes() {
+  const R = town.rad, H = town.h, wet = (x, z, k = 2.2) => { for (let a = 0; a < 6; a += 1.05) if (H(x + Math.cos(a) * k, z + Math.sin(a) * k) > -.7) return false; return true }, bridges = town.segs.filter(s => s.bridge); let best = null, bk = 1e9;
+  for (let x = -R; x < R; x += 3) for (let z = -R; z < R; z += 3) { const d = Math.hypot(x, z); if (d > R - 6 || d > bk || !wet(x, z)) continue; for (let i = 0; i < 24; i++) { const a = i * .2618, sx = Math.sin(a), sz = Math.cos(a); let L = 0; while (L < R * 2 && Math.hypot(x + sx * (L + 1.5), z + sz * (L + 1.5)) < R - 1 && wet(x + sx * (L + 1.5), z + sz * (L + 1.5), 1.6)) L += 1.5; const out = Math.hypot(x + sx * L, z + sz * L) > R - 5; if (L < 9 && !out || L < 5) continue; if (bridges.some(s => hit({ x: x + sx * L / 2, z: z + sz * L / 2, a, w: 3, d: L }, s.rect, 0))) continue; const k = d - Math.min(L, 40) * .25 - (out ? 8 : 0); if (k < bk) { bk = k; best = { sea: 1, pts: [[x, z], [x + sx * L, z + sz * L]] } } } }
+  if (best) return best; const from = new Map([[0, null]]), Q = [0]; let far = 0; for (let q = 0; q < Q.length; q++) for (const s of town.segs) { const m = s.p === Q[q] ? s.q : s.q === Q[q] ? s.p : -1; if (m < 0 || from.has(m) || s.w < 1.3) continue; from.set(m, Q[q]); Q.push(m); if (Math.hypot(town.nodes[m].x, town.nodes[m].z) > Math.hypot(town.nodes[far].x, town.nodes[far].z)) far = m }
+  const P = []; for (let n = far; n !== null; n = from.get(n)) P.unshift([town.nodes[n].x, town.nodes[n].z]); return P.length > 2 ? { pts: P.slice(1) } : null;
+}
+const along = (P, d) => { for (let i = 1; i < P.length; i++) { const L = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (d <= L || i === P.length - 1) { const t = Math.min(1, d / L); return [lerp(P[i - 1][0], P[i][0], t), lerp(P[i - 1][1], P[i][1], t), Math.atan2(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])] } d -= L } return [P[0][0], P[0][1], 0] };
+V.fleet = (n, quiet) => { lanes ??= findLanes(); if (!lanes || n === home) return; const len = lanes.pts.reduce((a, p, i, P) => i ? a + Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0, 0); lanes.len = len; while (home < n) { fleet.push({ m: vessel(), slot: home, d: quiet ? 0 : len, to: 0 }); home++ } while (home > n) { home--; const f = fleet.filter(f => f.to === 0).pop(); if (f) f.to = len } };
+V.sea = () => (lanes ??= findLanes() || false) && !!lanes.sea;
+function sail(dt) {
+  for (let i = fleet.length - 1; i >= 0; i--) { const f = fleet[i], go = f.to - f.d, v = Math.min(Math.abs(go), dt * (lanes.sea ? 3.2 : 2.6)); f.d += Math.sign(go) * v; if (f.to > 0 && f.d >= f.to - .01) { group.remove(f.m); f.m.geometry.dispose(); fleet.splice(i, 1); continue }
+    const [x, z, a] = along(lanes.pts, f.d), side = (f.slot - .5) * (lanes.sea ? 3.6 : 1.1) * Math.max(0, 1 - f.d / 9), k = smooth(0, 6, lanes.len - f.d); f.m.scale.setScalar(Math.max(.01, k) * (lanes.sea ? 1 : 1.15)); f.turn = f.turn === undefined ? a : f.turn; const want = go < -.05 ? a + Math.PI : a, df = Math.atan2(Math.sin(want - f.turn), Math.cos(want - f.turn)); f.turn += df * Math.min(1, dt * 1.6);
+    f.m.position.set(x + Math.cos(a) * side, lanes.sea ? Math.sin(gust * 1.1 + f.slot) * .08 : town.h(x, z) + .15, z - Math.sin(a) * side); f.m.rotation.set(0, f.turn, lanes.sea ? Math.sin(gust * .8 + f.slot * 2) * .035 : 0) }
+}
 // ---- the floating camera: a run of shots, each { l: seconds, at(t from 0 to 1): puts the camera }, with a fade between
 let film = null; const AIM = new T3.Vector3;
 V.fly = on => { film = on ? { n: 0, t: 0, shot: null } : null; cam.near = on ? .4 : 5; cam.fov = on ? 46 : 30; cam.updateProjectionMatrix(); orbit.last = gust };
@@ -176,7 +198,7 @@ function street() {
 // slowly round something worth seeing
 let seenB = [];
 function circle() {
-  const L = town.b.filter(b => 'mwx'.includes(b.kind[0]) && !seenB.includes(b)), b = Math.random() < .15 || !L.length ? { x: 0, z: 0, y: ground(0, 0), w: 4, d: 4 } : pick(Math.random, L); seenB.push(b); if (seenB.length > 6 || !L.length) seenB = seenB.slice(-2);
+  const L = town.b.filter(b => 'mwxv'.includes(b.kind[0]) && !seenB.includes(b)), b = Math.random() < .15 || !L.length ? { x: 0, z: 0, y: ground(0, 0), w: 4, d: 4 } : pick(Math.random, L); seenB.push(b); if (seenB.length > 6 || !L.length) seenB = seenB.slice(-2);
   const R = 13 + Math.max(b.w, b.d) * .9, dir = Math.random() < .5 ? -1 : 1, up = 8 + Math.max(b.w, b.d) * .35, tall = town.b.filter(o => o !== b && 'mwt'.includes(o.kind[0])); let a0 = 0, low = 1e9;
   for (let i = 0; i < 16; i++) { const a = i * .393 + Math.random() * .2; let bad = 0; for (let j = 0; j <= 8; j++) { const x = b.x + Math.sin(a + dir * j * .14) * R, z = b.z + Math.cos(a + dir * j * .14) * R; bad += Math.max(0, ground(x, z) - b.y); for (const o of tall) if (Math.hypot(o.x - x, o.z - z) < Math.max(o.w, o.d) * .7 + 2) bad += 5 } if (bad < low) { low = bad; a0 = a } }
   const top = low > 4 ? 7 : 0; return { l: 15, at: t => { const a = a0 + dir * t * 1.12, r = R * (1.06 - t * .12); cam.position.set(b.x + Math.sin(a) * r, b.y + up + top + (1 - t) * 3, b.z + Math.cos(a) * r); cam.lookAt(b.x, b.y + 2.4, b.z) } };
