@@ -136,6 +136,7 @@ document.addEventListener('click', e => {
   if (id === 'go') return scout(); if (id === 'back') { sites = null; if (preview !== null) { preview = null; show(town) } return draw() }
   if (d.s) { preview = +d.s; show(new Town(sites[preview])); V.orbit.want = V.orbit.dist = 3.5 * sites[preview].rad * Math.max(1, .8 / ($('c').clientWidth / $('c').clientHeight)); V.orbit.user = 1; return draw() } if (id === 'settle') return settle();
   if (d.p) { view = +d.p; const q = S.past[view], t = new Town(makeSite(q.seed, q.land, q.clime, q.map)); for (const ch of q.log) t.place(ch); show(t); return draw() } if (id === 'home') { view = null; show(town); return draw() }
+  if (id === 'fly') return fly(true);
   if (id === 'look') { $('app').classList.toggle('look'); set('look', $('app').classList.contains('look') ? 'Back to work' : 'Look around'); return size() }
   if (id === 'visit' && offer) { $('offer').innerHTML = `<b>${offer.who[0]}</b><p>${offer.who[1]}</p><div class="two">${offer.o.map((o, i) => `<button class="wide" data-o="${i}">${o.d}</button>`).join('')}</div>`; $('offer').hidden = false; $('visit').hidden = true; return }
   if (d.o && offer) { if (offer.met) S.met[offer.met] = (S.met[offer.met] || 0) + 1; offer.o[+d.o].f(); hideOffer(); return tick() }
@@ -143,6 +144,13 @@ document.addEventListener('click', e => {
   if (id === 'load') { $('codebox').hidden = false; return $('code').focus() }
   if (id === 'loadgo') { try { const o = JSON.parse(decodeURIComponent(escape(atob($('code').value.trim())))); if (!o.run || o.v !== 1) throw 0; S = mend(o); tab = 'trades'; start(S.run); save() } catch (x) { b.textContent = 'That code did not work' } }
 });
+// the camera floats through the town by itself until the screen is touched
+let awake = null;
+function fly(on) {
+  $('app').classList.toggle('fly', on); $('tip').hidden = true; size(); V.fly(on); $('fade').style.opacity = on ? 1 : 0; if (on) { const e = $('flytip'); e.hidden = false; setTimeout(() => { e.hidden = true }, 3500) }
+  if (on) try { navigator.wakeLock?.request('screen').then(w => { if ($('app').classList.contains('fly')) awake = w; else w.release() }, () => { }) } catch (e) { } else if (awake) { awake.release(); awake = null }
+}
+V.onFade = k => { $('fade').style.opacity = k }; V.onLand = () => fly(false);
 let tipT = 0; const LV = ['A hut', 'A cottage', 'A timber house', 'A stone house', 'A grand house'];
 V.onTap = h => { const e = $('tip'), idle = view === null && preview === null; if (idle && S.run.fest > 0) cheer(); if (!h) { e.hidden = true; return } const b = h.b; if (b.kind === 'f' && idle) return stoke(); e.innerHTML = b.kind === 'h' ? `<b>The ${b.fam}s</b>${b.tent ? 'A tent' : LV[b.level]} on ${b.street}, here since ${b.year}${idle ? S.run.folk.filter(f => f.fam === b.fam).map(f => `<br>${f.n}, ${CRAFT[f.j]}, lives here`)[0] || '' : ''}` : b.kind === 'f' ? '<b>The hearth</b>Lit on the first night, and never once let go out' : b.kind === 'd' ? `<b>${b.name}</b>On ${b.street}` : `<b>${b.name}</b>${b.kind === 'w' && b.stage < 5 ? 'Still being built' : (b.kind === 'm' || b.kind === 'w' ? 'Built' : 'Opened') + ' in ' + b.year}, by ${b.street}`; e.style.left = clamp(h.x, 96, $('c').clientWidth - 96) + 'px'; e.style.top = Math.max(120, h.y - 14) + 'px'; e.hidden = false; tipT = 3.5 };
 function size() { const c = $('scene'); V.size(c.clientWidth, c.clientHeight) }

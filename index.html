@@ -22,7 +22,9 @@ small{font-size:14.5px;display:block;opacity:.85}p{margin:0}
 #top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 #plate{background:var(--s);color:var(--ink);padding:8px 14px 10px;border-radius:4px 14px 4px 14px;transition:background .8s}
 #name{font-size:30px}#coin{font-size:27px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;color:var(--ac)}
-#look{background:var(--s);color:var(--ink);padding:0 14px;height:44px;border-radius:14px 4px 14px 4px;font-weight:700;white-space:nowrap}
+#eye{display:grid;gap:8px;justify-items:end;align-content:start}#fly{display:none}.look #fly{display:block}
+#fade{position:absolute;inset:0;background:#0d0b0a;opacity:0;pointer-events:none}#flytip{position:absolute;left:0;right:0;bottom:32px;text-align:center;color:#fff;font-weight:700;text-shadow:0 1px 6px #000a;pointer-events:none}.fly #hud,.fly #sheet{display:none!important}
+#look,#fly{background:var(--s);color:var(--ink);padding:0 14px;height:44px;border-radius:14px 4px 14px 4px;font-weight:700;white-space:nowrap}
 #foot{margin-top:auto;display:grid;gap:8px;justify-items:center}
 #line{background:var(--ink);color:#2b2520;padding:6px 14px;border-radius:4px 12px;font-weight:700;font-size:16px;text-align:center;max-width:100%;animation:up .5s}
 #line:empty{display:none}
@@ -37,8 +39,8 @@ small{font-size:14.5px;display:block;opacity:.85}p{margin:0}
 #wait{position:absolute;inset:0;display:grid;place-items:center;background:#9fd0c8;color:#1d4640}#wait h1{font-size:46px}
 </style>
 <div id="scene"><canvas id="c" aria-label="Your town, seen from above"></canvas>
-<div id="hud"><div id="top"><div id="plate"><h1 id="name">Hearthseed</h1><div id="coin">0</div><small id="rate"></small><small id="ppl"></small></div><button id="look">Look around</button></div>
-<button id="stoke"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2.5-7 1 1 2 2 2 3.5C12 9 12.5 6 12 2z"/></svg><span id="stokeT">Stoke</span></button><div id="foot"><button id="visit" hidden></button><div id="offer" hidden></div><div id="line" role="status"></div></div></div><div id="tip" hidden></div><div id="wait"><h1>Finding a crossroads</h1></div></div>
+<div id="hud"><div id="top"><div id="plate"><h1 id="name">Hearthseed</h1><div id="coin">0</div><small id="rate"></small><small id="ppl"></small></div><div id="eye"><button id="look">Look around</button><button id="fly">Fly through</button></div></div>
+<button id="stoke"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2.5-7 1 1 2 2 2 3.5C12 9 12.5 6 12 2z"/></svg><span id="stokeT">Stoke</span></button><div id="foot"><button id="visit" hidden></button><div id="offer" hidden></div><div id="line" role="status"></div></div></div><div id="fade"></div><p id="flytip" hidden>Tap to stop</p><div id="tip" hidden></div><div id="wait"><h1>Finding a crossroads</h1></div></div>
 <style>
 #sheet{flex:0 0 47%;display:flex;flex-direction:column;background:var(--s);transition:background .8s}
 .look #sheet{flex-basis:54px}.look #panel{display:none}

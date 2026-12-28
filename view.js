@@ -151,15 +151,47 @@ V.frame = (dt, live = 1) => {
   sm = sm.filter(p => (p.t += dt) < p.l); sm.slice(0, 60).forEach((p, i) => { const k = p.t / p.l; D3.position.set(p.x + k * p.up * 1.6, p.y + k * p.up * 3.2, p.z + k * .6); D3.rotation.set(k * 2, i, 0); D3.scale.setScalar(p.s * Math.sin(Math.min(1, k * 1.15 + .12) * Math.PI) * .95 + .01); D3.updateMatrix(); smoke.setMatrixAt(i, D3.matrix) }); smoke.count = Math.min(60, sm.length); smoke.instanceMatrix.needsUpdate = true;
   for (const b of boats) { b.position.y = -.05 + Math.sin(gust * 1.3 + b.userData.p) * .07; b.rotation.z = Math.sin(gust + b.userData.p) * .05 }
   if ((shadowT += dt) > .6) { shadowT = 0; rd.shadowMap.needsUpdate = true }
+  if (film) { shoot(dt); rd.render(scene, cam); return }
   const O = orbit; if (gust - (O.last || -9) > 6 && !V.calm) O.az += dt * .025; O.dist += (O.want - O.dist) * Math.min(1, dt * 2.5); const y = town.h(O.tx, O.tz); O.ty += (Math.max(0, y) - O.ty) * Math.min(1, dt * 3); cam.position.set(O.tx + Math.sin(O.az) * Math.sin(O.pol) * O.dist, O.ty + Math.cos(O.pol) * O.dist, O.tz + Math.cos(O.az) * Math.sin(O.pol) * O.dist); cam.lookAt(O.tx, O.ty + 1, O.tz); rd.render(scene, cam);
 };
+// ---- the floating camera: a run of shots, each { l: seconds, at(t from 0 to 1): puts the camera }, with a fade between
+let film = null; const AIM = new T3.Vector3;
+V.fly = on => { film = on ? { n: 0, t: 0, shot: null } : null; cam.near = on ? .4 : 5; cam.fov = on ? 46 : 30; cam.updateProjectionMatrix(); orbit.last = gust };
+const ground = (x, z) => Math.max(0, town.h(x, z)), glide = t => t * .8 + smooth(0, 1, t) * .2;
+function shoot(dt) {
+  const F = film; if (!F.shot || F.town !== town || F.t >= F.shot.l) { F.town = town; F.t = 0; F.shot = [drift, street, circle, street, circle][F.n++ % 5]() || circle() }
+  F.t += dt; const { l, at } = F.shot; at(glide(Math.min(1, F.t / l))); if (V.onFade) V.onFade(Math.max(1 - smooth(0, .9, F.t), smooth(l - .8, l - .05, F.t)).toFixed(3));
+}
+// down a street, just over people's heads
+function street() {
+  let best = null, bl = 0; for (let t = 0; t < 40; t++) {
+    let at = 1 + Math.floor(Math.random() * (town.nodes.length - 1)), a = Math.random() * 6.283, L = 0; if (!town.nodes[at]) break; const P = [town.nodes[at]], seen = new Set([0, at]);
+    while (L < 46) { let s1, sc = .35; for (const s of town.segs) { if (s.p !== at && s.q !== at || s.w < 1.5) continue; const to = s.p === at ? s.q : s.p; if (seen.has(to) || town.ring && town.ring.some(r => hit(s.rect, r, .1))) continue; const n = town.nodes[to], c = P.length < 2 ? Math.random() + .4 : Math.cos(Math.atan2(n.x - P[P.length - 1].x, n.z - P[P.length - 1].z) - a); if (c > sc) { sc = c; s1 = { s, to, n } } } if (!s1) break; const p = P[P.length - 1]; a = Math.atan2(s1.n.x - p.x, s1.n.z - p.z); L += s1.s.rect.d; P.push(s1.n); seen.add(s1.to); at = s1.to }
+    const near = P.reduce((k, p) => k + Math.hypot(p.x, p.z), 0) / P.length, k = L - near * .4; if (L > 18 && k > bl) { bl = k; best = P }
+  }
+  if (!best) return null; const Q = []; let left = 0; for (let i = 1; i < best.length; i++) { const p = best[i - 1], q = best[i], D = Math.hypot(q.x - p.x, q.z - p.z); let d = left; for (; d < D; d += .5) Q.push([lerp(p.x, q.x, d / D), 0, lerp(p.z, q.z, d / D)]); left = d - D }
+  for (const q of Q) q[1] = Math.max(.9, town.h(q[0], q[2])); const N = Q.length, soft = (i, w, k) => { let s = 0, n = 0; for (let j = Math.floor(i - w); j <= Math.ceil(i + w); j++) { const g = Math.max(0, w + 1 - Math.abs(j - i)); s += Q[clamp(j, 0, N - 1)][k] * g; n += g } return s / n };
+  const up = 2.5 + Math.random() * .8; return { l: N * .5 / 2.3, at: t => { const i = t * (N - 1 - 14), j = i + 14; cam.position.set(soft(i, 4, 0), soft(i, 8, 1) + up, soft(i, 4, 2)); AIM.set(soft(j, 9, 0), soft(j, 9, 1) + up - .1, soft(j, 9, 2)); cam.lookAt(AIM) } };
+}
+// slowly round something worth seeing
+let seenB = [];
+function circle() {
+  const L = town.b.filter(b => 'mwx'.includes(b.kind[0]) && !seenB.includes(b)), b = Math.random() < .15 || !L.length ? { x: 0, z: 0, y: ground(0, 0), w: 4, d: 4 } : pick(Math.random, L); seenB.push(b); if (seenB.length > 6 || !L.length) seenB = seenB.slice(-2);
+  const R = 13 + Math.max(b.w, b.d) * .9, dir = Math.random() < .5 ? -1 : 1, up = 8 + Math.max(b.w, b.d) * .35, tall = town.b.filter(o => o !== b && 'mwt'.includes(o.kind[0])); let a0 = 0, low = 1e9;
+  for (let i = 0; i < 16; i++) { const a = i * .393 + Math.random() * .2; let bad = 0; for (let j = 0; j <= 8; j++) { const x = b.x + Math.sin(a + dir * j * .14) * R, z = b.z + Math.cos(a + dir * j * .14) * R; bad += Math.max(0, ground(x, z) - b.y); for (const o of tall) if (Math.hypot(o.x - x, o.z - z) < Math.max(o.w, o.d) * .7 + 2) bad += 5 } if (bad < low) { low = bad; a0 = a } }
+  const top = low > 4 ? 7 : 0; return { l: 15, at: t => { const a = a0 + dir * t * 1.12, r = R * (1.06 - t * .12); cam.position.set(b.x + Math.sin(a) * r, b.y + up + top + (1 - t) * 3, b.z + Math.cos(a) * r); cam.lookAt(b.x, b.y + 2.4, b.z) } };
+}
+// in over the rooftops from the fields
+function drift() {
+  const a = Math.random() * 6.283, R = Math.min(town.rad * .75, town.size + 16), sx = Math.sin(a), sz = Math.cos(a), off = (Math.random() - .5) * .5; return { l: 17, at: t => { const r = lerp(R, 6, t), y = lerp(22, 13, smooth(0, 1, t)); cam.position.set(sx * r + sz * off * r, ground(0, 0) + y, sz * r - sx * off * r); cam.lookAt(-sx * lerp(0, 16, t), ground(0, 0) + lerp(2, 3, t), -sz * lerp(0, 16, t)) } };
+}
 V.size = (w, h) => { rd.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (town && !orbit.user) orbit.want = fit() };
 V.snap = (w = 360, h = 270) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const s = rd.domElement, k = Math.max(w / s.width, h / s.height); rd.render(scene, cam); c.getContext('2d').drawImage(s, (w - s.width * k) / 2, (h - s.height * k) / 2, s.width * k, s.height * k); return c.toDataURL('image/jpeg', .78) };
 V.orbit = orbit; V.info = () => ({ calls: rd.info.render.calls, tris: rd.info.render.triangles, at: cam.position.toArray() });
 function controls(el) {
   const P = new Map; let moved = 0, d0 = 0, mx = 0, my = 0; const two = () => { const [a, b] = [...P.values()]; return [Math.hypot(a.x - b.x, a.y - b.y), (a.x + b.x) / 2, (a.y + b.y) / 2] };
   const pan = (dx, dy) => { const k = orbit.dist * .00125, c = Math.cos(orbit.az), s = Math.sin(orbit.az); orbit.tx = clamp(orbit.tx - (dx * c + dy * s * 1.3) * k, -town.rad * .75, town.rad * .75); orbit.tz = clamp(orbit.tz - (-dx * s + dy * c * 1.3) * k, -town.rad * .75, town.rad * .75) };
-  el.addEventListener('pointerdown', e => {  el.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (P.size === 1) moved = 0; if (P.size === 2) [d0, mx, my] = two(); orbit.last = gust });
+  el.addEventListener('pointerdown', e => { if (film) { V.onLand(); return } el.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (P.size === 1) moved = 0; if (P.size === 2) [d0, mx, my] = two(); orbit.last = gust });
   el.addEventListener('pointermove', e => { const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy); orbit.last = gust; if (P.size === 1) { if (e.shiftKey || e.buttons === 2) pan(dx, dy); else { orbit.az -= dx * .007; orbit.pol = clamp(orbit.pol - dy * .005, .35, 1.36) } } else if (P.size === 2) { const [d, x, y] = two(); zoom(d0 / d); pan(x - mx, y - my); d0 = d; mx = x; my = y } });
   const up = e => { if (P.size === 1 && moved < 9 && e.type === 'pointerup' && V.onTap) { const r = el.getBoundingClientRect(); V.onTap(hitB(e.clientX - r.left, e.clientY - r.top, r)) } P.delete(e.pointerId); if (P.size === 2) [d0, mx, my] = two() }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('contextmenu', e => e.preventDefault());
   const zoom = k => { orbit.user = 1; orbit.want = clamp(orbit.want * k, 22, 330); orbit.dist = lerp(orbit.dist, orbit.want, .7) }; el.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * .0012)); orbit.last = gust }, { passive: false });
