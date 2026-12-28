@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Hearthseed</title>
 <meta name="claude:search" content="An idle incremental game where a medieval town builds itself in 3D while you hire trades. Every run rolls a new site, street plan, building style and landmarks, so no two towns match. Move on to earn stories for permanent upgrades and keep each old town in an atlas. A city builder crossed with a clicker, seen as a tabletop diorama.">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600;700&family=Alegreya+Sans:wght@400;500;700;800&display=swap">
 <style>
 :root{color-scheme:dark;--s:#1d4640;--s2:#2a5a51;--ac:#ffc64a;--ink:#fdf6e6}
@@ -17,7 +17,7 @@ small{font-size:14.5px;display:block;opacity:.85}p{margin:0}
 #scene{position:relative;flex:1 1 0;overflow:hidden}#c{width:100%;height:100%;display:block;touch-action:none}
 </style></head><body><div id="app">
 <style>
-#hud{position:absolute;inset:0;pointer-events:none;padding:14px 16px;display:flex;flex-direction:column;color:#1d1a17}
+#hud{position:absolute;inset:0;pointer-events:none;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;display:flex;flex-direction:column;color:#1d1a17}
 #hud button{pointer-events:auto}
 #top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 #plate{background:var(--s);color:var(--ink);padding:8px 14px 10px;border-radius:4px 14px 4px 14px;transition:background .8s}
@@ -70,7 +70,10 @@ dl{margin:8px 0}dl div{display:flex;justify-content:space-between;gap:14px;paddi
 .sites{display:grid;gap:10px;margin-top:10px}.sites button{text-align:left;padding:12px 14px 12px 74px;border-radius:4px 16px;background:linear-gradient(90deg,transparent 60px,var(--s2) 0),linear-gradient(var(--c) 42%,var(--g) 0 74%,var(--w) 0);display:grid;gap:2px}.sites b{font:700 23px/1.1 'Grenze Gotisch',serif}.sites span{color:var(--ac);font-weight:700;font-size:15.5px}.sites [aria-pressed=true]{outline:3px solid var(--ac)}
 .atlas{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}.atlas button{text-align:left;padding:0 0 8px;background:var(--s2);border-radius:4px 16px;overflow:hidden}.atlas img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;margin-bottom:6px}.atlas b{font:700 22px/1.1 'Grenze Gotisch',serif;padding:0 10px;display:block}.atlas small{padding:0 10px}.atlas [aria-pressed=true]{outline:3px solid var(--ac)}
 .code{display:grid;gap:6px;margin-top:12px}textarea{width:100%;font-size:16px;background:var(--s2);color:var(--ink);border:0;border-radius:4px;padding:10px;user-select:text;-webkit-user-select:text}
-@media(min-width:720px){#app{flex-direction:row}#sheet{flex:0 0 372px}.look #sheet{flex-basis:0;overflow:hidden}#name{font-size:42px}#hud{padding:22px}}
+#panel{padding-bottom:calc(22px + env(safe-area-inset-bottom))}.look #sheet{flex-basis:calc(54px + env(safe-area-inset-bottom))}
+/* wide screens, first of all the unfolded iPhone: a slim panel on the left, because the clock and battery float over the top right corner */
+@media(min-width:720px){#app{flex-direction:row}#sheet{order:-1;flex:0 0 calc(300px + env(safe-area-inset-left));padding:env(safe-area-inset-top) 0 0 env(safe-area-inset-left)}.look #sheet{flex-basis:0;padding:0;overflow:hidden}#hud{padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom))}.look #hud{padding-left:calc(18px + env(safe-area-inset-left))}#top{padding-right:env(safe-area-inset-right)}#stoke{bottom:calc(28px + env(safe-area-inset-bottom))}#foot{padding:0 84px 0 0}#panel{padding-left:14px;padding-right:14px}nav button{font-size:15px}}
+@media(min-width:1100px){#sheet{flex-basis:372px}#name{font-size:42px}nav button{font-size:16.5px}}
 </style>
 <section id="sheet"><nav role="tablist"><button data-t="trades" role="tab">Trades</button><button data-t="town" role="tab">Town</button><button data-t="explore" role="tab" id="nx" hidden>Explore<i id="xdot" hidden></i></button><button data-t="legacy" role="tab">Legacy<i id="legacydot" hidden></i></button><button data-t="atlas" role="tab">Atlas</button></nav><div id="panel"></div></section>
 </div>
