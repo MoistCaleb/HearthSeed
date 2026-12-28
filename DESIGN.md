@@ -56,8 +56,8 @@ Turning an age is not a reset: coin, trades and town all stay. Prices jump at ea
 
 The simulated player buys the instant it can afford to, so a person takes longer. Compare the rows with each other rather than reading the minutes as real.
 
-**[PROPOSED] Growing crews and bigger milestones:**
-- **Crews.** A hire brings a share of the workers you already have: 10% for the first ten hires, 20% for the next ten, up to 50%, and never less than one worker. The button shows it: "Hire 40", "Hire 1.2 K".
+**[DECIDED] Better hires and bigger milestones:**
+- **One hire per purchase** [DECIDED after playing, replaces crews]. Each purchase is one hire and counts one toward the next ten. It also makes the whole trade better, by 8% for the first ten and up to 20% later. The row shows it: "+10% a hire, 4 more for ×2.5".
 - **Milestones.** Every 10th hire multiplies the trade by ×2, then ×2.5, ×3, and so on up to ×6. The button shows the next one coming.
 - **Something visible.** Every 10th hire also changes the map: the trade's building goes up a tier, or gains an addition.
 - **Prices go up** to bring the first move back to 10 to 15 minutes of real play. This is most of the tuning work.

@@ -8,6 +8,7 @@ An idle incremental game, phone first (iPhone, portrait, touch). The player runs
 - On the first version: "cool" and a "great concept to build on".
 - Main complaint: he wishes the upgrades scaled in size with each purchase. It feels "too samey" and "like you're hardly progressing".
 - He loves the building art from his earlier civ builder game ("they look awesome"). That game itself didn't come out how he wanted, so take the art from it, not the game design.
+- On the preview of ages 1 and 2: "it runs smooth" on his phone and "the map generation is nice". He wanted one hire per purchase (buying many that count as one felt "kinda weird"), a larger map, roads where they seemed to be missing, and a cinematic camera floating through the city. All four are built.
 - He has played Antimatter Dimensions to the end and is deep into Revolution Idle, so he knows the genre.
 
 ## Where it stands
@@ -27,13 +28,14 @@ Footprints are in `TBUILD`, `MARKS`, `WORKS`, `CHOICES` and `DETAILS` in `town.j
 
 ## Gameplay numbers
 
-In `game.js`: `share()` is how much of a trade joins with each hire, `mile()` the jump at every tenth hire, `rung`/`rise()`/`cost()` make prices follow what hires are worth, `GREAT` prices the great works, `past()` makes each new town's works dearer. Prices that ignore crew growth make income run away, so check with `tools/play.cjs` after any change.
+In `game.js`: a purchase is always one hire. `share()` is how much better it makes the whole trade (`skill()` adds them up), `mile()` the jump at every tenth hire, `rung`/`rise()`/`cost()` make prices follow what hires are worth, `GREAT` prices the great works, `past()` makes each new town's works dearer. Prices that ignore crew growth make income run away, so check with `tools/play.cjs` after any change.
 
 ## Files
 
 - `index.html`: page and CSS. Loads three.js r160 and the fonts from the web, so it needs an internet connection.
 - `town.js`: a site rolled from a seed, plus the growth rules for roads, lots, walls and landmarks. No page code; runs in Node.
 - `view.js`: all 3D drawing, camera and touch controls.
+  `V.fly()` is the floating camera: a run of shots (`drift`, `street`, `circle`) with fades between.
 - `game.js`: economy, saves, panel, visitors, moving on. `window.HS` exposes the game for testing.
 - `art/`: building art. `kit.js` loads first.
 - `tools/check-towns.cjs`: old towns must rebuild exactly. `tools/check-ages.cjs [part parts]`: new towns fit everything. `tools/check-saves.cjs`: old saves load whole. `tools/play.cjs [seed] [towns] [minutes]`: a simulated player for pacing. Run them after changing `town.js` or `game.js`.
@@ -42,6 +44,7 @@ In `game.js`: `share()` is how much of a trade joins with each hire, `mile()` th
 
 - Towns are rebuilt from `seed + log`, one letter per growth step. Letters in use are frozen; new behaviour needs a new letter. Changing random calls or placement in `town.js` changes every saved town.
 - Never use `Math.random()` in `town.js`; use the step's own `RNG`.
+- New towns have `run.map: 2` (site `v2`): radius 76 instead of 60 (`town.rad`), side streets, joined-up streets, paths to doors. Towns without it must keep the old rules, so guard any change with `S.v2`.
 - Saves are in localStorage under `hearthseed-1`. Old saves must keep loading: keep `v: 1` and add new fields with defaults in `mend()`.
 - Finished buildings are merged into 12 batches for speed. Don't leave one mesh per building.
 - Stay on three.js r160 unless you also move the project to ES modules.
@@ -49,4 +52,4 @@ In `game.js`: `share()` is how much of a trade joins with each hire, `mile()` th
 ## Not verified
 
 - Pacing comes from simulated play only: the simulated player turns the first age in 4 to 9 minutes, and later towns take 5 to 12. People are slower.
-- It has not been measured on a real iPhone. A full town is about 150,000 to 175,000 triangles in under 40 draw calls.
+- Frame rate on the iPhone has not been measured, only that the preview felt smooth (145,000 to 175,000 triangles). The wider map is 190,000 to 235,000 in under 40 draw calls.
