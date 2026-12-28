@@ -47,6 +47,10 @@ In `game.js`: a purchase is always one hire. `share()` is how much better it mak
 - `art/`: building art. `kit.js` loads first.
 - `tools/check-towns.cjs`: old towns must rebuild exactly. `tools/check-ages.cjs [part parts]`: new towns fit everything. `tools/check-saves.cjs`: old saves load whole. `tools/play.cjs [seed] [towns] [minutes]`: a simulated player for pacing; `ren 240` at the end plays on into the Renaissance for 240 minutes. Run them after changing `town.js` or `game.js`.
 
+## Screen
+
+Caleb plays on the unfolded inner display of an iPhone Duo as a Home Screen app: 951 × 669 landscape, with the clock and battery floating over the top right corner (about 75 × 115). The page uses the whole screen (`viewport-fit=cover`), so everything near an edge needs `env(safe-area-inset-*)`. From 720 wide the panel sits on the left, 300 wide; he wants the town as large as possible. Folded and other phones are portrait with the panel below.
+
 ## Easy to break
 
 - Towns are rebuilt from `seed + log`, one letter per growth step. Letters in use are frozen; new behaviour needs a new letter. Changing random calls or placement in `town.js` changes every saved town.
