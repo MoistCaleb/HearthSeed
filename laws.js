@@ -35,3 +35,13 @@ const OATHS = {
   guild: { n: 'Small guilds', d: 'No trade may have more than 20 hires' }
 };
 const OATH_SLOTS = [2, 5]; // oaths kept for a fourth and a fifth charter
+// Helpers come with the oaths you keep (`at` is how many different ones). They do nothing until given orders, which are kept in S.help. OATH_SLOTS fills the numbers in between
+const HELPERS = {
+  foreman: { at: 1, n: 'The foreman', d: 'Hires in every trade, in the shape you choose', q: [['shape', [['', 'Off'], ['all', 'All he can'], ['stairs', 'Stairs, 5 apart'], ['pairs', 'Even pairs'], ['even', 'All level']]]] },
+  purser: { at: 3, n: 'The purser', d: 'Pays for great works. Saving up stops all automatic hiring once the next stage is 5 minutes away', q: [['works', [['', 'Off'], ['pay', 'Pay when he can'], ['save', 'Save up too']]]] },
+  porter: { at: 4, n: 'The gatekeeper', d: 'Answers visitors while the game is open', q: [['guest', [['', 'Off'], ['trade', 'Better trades'], ['coin', 'Coin'], ['homes', 'Buildings'], ['story', 'Stories']], 'Choose first'], ['bold', [['', 'Play safe'], ['1', 'Take the chance']], 'When trouble comes']] },
+  harbour: { at: 6, n: 'The harbourmaster', d: 'Unloads and sends out every ship or caravan, even while you are away', q: [['trip', [['', 'Off'], ['0', 'Short trips'], ['1', 'Long trips'], ['2', 'The longest']]], ['study', [['', 'Ask me'], ['1', 'Pick for me']], 'Research']] },
+  timer: { at: 7, n: 'The timekeeper', d: 'Makes your stewards and foreman hire all at once, then wait. Made for Patience', q: [['beat', [['', 'All the time'], ['120', 'Every 2 minutes'], ['300', 'Every 5 minutes']]]] },
+  clerk: { at: 8, n: 'The clerk', d: 'Swaps to a second set of charters whenever you leave, and back when you return', q: [] }
+};
+const CAPS = [0, 10, 20, 30, 40, 50, -1]; // a trade's orders for the foreman: 0 is no limit, -1 is leave alone
