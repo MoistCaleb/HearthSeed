@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Gather the game and stamp the version
         run: |
-          mkdir site && cp -r index.html town.js view.js game.js art site/
+          mkdir site && cp -r index.html town.js view.js laws.js game.js art site/
           echo "$GITHUB_SHA" > site/version.txt
           sed -i -E "s#<html#<html data-build=\"$GITHUB_SHA\"#; s#src=\"((art/)?[a-z0-9-]+\.js)\"#src=\"\1?v=$GITHUB_SHA\"#g" site/index.html
           grep -q "data-build=\"$GITHUB_SHA\"" site/index.html && grep -q "game.js?v=$GITHUB_SHA" site/index.html

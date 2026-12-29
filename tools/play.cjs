@@ -6,7 +6,7 @@ function world(seed, saved) {
   const el = () => new Proxy(function () { }, { get: (t, k) => k === 'classList' ? { contains: () => false, remove() { }, toggle() { } } : k === 'style' ? { setProperty() { } } : k === Symbol.toPrimitive ? () => '' : el(), set: () => true, apply: () => el() });
   let s = seed; const store = saved ? { 'hearthseed-1': saved } : {}, M = Object.create(Math); for (const k of Object.getOwnPropertyNames(Math)) M[k] = Math[k]; M.random = () => { s = s * 16807 % 2147483647; return s / 2147483647 };
   const c = { console, Math: M, Date, JSON, performance, document: { getElementById: el, documentElement: { style: { setProperty() { } } }, querySelectorAll: () => [], addEventListener() { }, hidden: true }, localStorage: { getItem: k => store[k] ?? null, setItem(k, v) { store[k] = v } }, matchMedia: () => ({ matches: true }), ResizeObserver: class { observe() { } }, requestAnimationFrame() { }, cancelAnimationFrame() { }, addEventListener() { }, V: { init() { }, load() { }, orbit: {}, time() { }, size() { }, change() { }, frame() { }, stoke() { }, warm() { }, cheer() { }, fleet() { }, sea: () => true, snap: () => '' } };
-  c.window = c; vm.createContext(c); vm.runInContext(read('town.js') + '\n' + read('game.js'), c); return { H: c.HS, store };
+  c.window = c; vm.createContext(c); vm.runInContext(read('town.js') + '\n' + read('laws.js') + '\n' + read('game.js'), c); return { H: c.HS, store };
 }
 // the Renaissance, starting from a town whose minster is finished
 function ren(H, mins, seed) {
