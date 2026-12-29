@@ -135,7 +135,7 @@ These are what makes one town play differently from the next.
 - **Charters** are laws you own for good and sign for your town. A town has room for 3, then 4 after keeping 2 oaths and 5 after keeping 5. Each one changes a rule and has a cost or a condition, so the right set depends on the map, the age and how you like to play. There are 20: 12 are drafted (pick one of three), one for the first hearth-hall and one for every minster and exhibition hall. The other 8 are only won from oaths.
 - Charters can be struck out and swapped at any time, once the ink has dried (3 minutes).
 - **Oaths** are optional limits sworn when settling a new town, such as no farmers or endless winter. They last until the minster is finished and each wins its own charter. Setting one aside costs nothing.
-- **Automation** [DECIDED, next]: kept oaths will also unlock helpers that hire for you by rules you set.
+- **Helpers** [DECIDED, built]. Each different oath kept brings something: at 1 the foreman (hires in a shape: stairs, pairs, level, with a limit per trade), 3 the purser (pays for great works, or saves up for them), 4 the gatekeeper (answers visitors), 6 the harbourmaster (voyages and research), 7 the timekeeper (hires in bursts), 8 the clerk (a second set of charters for while you're away). Oaths 2 and 5 bring a charter slot. All are off until given orders. Moving on is never automated.
 
 ### Keeping replays quick
 - An age you've passed **once** can hire its own trades.
@@ -226,7 +226,7 @@ Each step is playable, on a branch, with each change committed separately.
 4. **Ages 1 and 2 complete.** The camp start, hearth, first great work, first big choice, the age-turning show.
 5. **Stop and play.** You play it for a few days. If it isn't hard to put down, we fix that before adding anything.
 6. **Renaissance,** with research and voyages.
-7. **Charters and oaths** across the first three ages (built), then **automation** won from oaths.
+7. **Charters and oaths** across the first three ages and **helpers** won from oaths (built).
 8. **Industrial,** with the railway and the kingdom.
 9. **Electric,** then **Modern,** then **Space** with the first new planet.
 

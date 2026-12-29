@@ -13,7 +13,7 @@ An idle incremental game, phone first (iPhone, portrait, touch). The player runs
 
 ## Where it stands
 
-`DESIGN.md` is the approved plan for the whole game (seven ages, to space). Ages 1 (Hearth), 2 (Medieval) and 3 (Renaissance, with voyages and research) are built. Charters and oaths are built across all three. Next is automation won from oaths, then the Industrial age with the railway.
+`DESIGN.md` is the approved plan for the whole game (seven ages, to space). Ages 1 (Hearth), 2 (Medieval) and 3 (Renaissance, with voyages and research) are built. Charters, oaths and the helpers oaths bring are built across all three. Next is the Industrial age with the railway.
 
 Caleb's decisions for ages 1 and 2:
 - Tapping the fire gives a small bonus forever and is never required.
@@ -29,11 +29,14 @@ Caleb's decisions for ages 1 and 2:
 
 ## Charters and oaths
 
-Caleb said the game "feels shallow" after the Renaissance; charters and oaths are the answer, with earned automation next and the railway after that.
+Caleb said the game "feels shallow" after the Renaissance; charters and oaths are the answer, with the railway after that.
 - `laws.js` holds the names, words and strengths (`LAWS`, `LAW`, `OATHS`). What each does is in `game.js`, looked up with `law('id')` (how many copies are in force) and `oath('id')`.
 - A charter must change a rule and carry a cost or a condition, never be a plain bonus. An oath can be set aside at any time without losing anything.
 - `S.laws` are owned, `S.run.laws` signed (3 slots, more at 2 and 5 oaths kept), `S.drafts`/`S.offer` the picks waiting. `R.oldLaws` freezes the charters a town turned with, because Old Town's strength is priced into `run.unit`: read `law(id, i)` with the trade number for anything that changes a trade.
 - `flow()` is income right now, with the charters that change by the second (`tide()`); `rate()` leaves those out.
+
+- Helpers (`HELPERS` in `laws.js`) join by the number of different oaths kept. Orders are in `S.help`, read with `order(id, key)`. `auto()` does all automatic hiring, `fits()` keeps the foreman's shape and must never let a trade nobody can afford hold up the rest. `pass()` runs ships for the harbourmaster while away; `away()` swaps in the clerk's charters.
+- Never redraw a whole tab on a timer or from `say()`: it swallows taps. Update the one element, as `tick()` does.
 
 ## Art
 
@@ -58,7 +61,7 @@ In `game.js`: a purchase is always one hire. `share()` is how much better it mak
 
 ## Screen
 
-Caleb plays on the unfolded inner display of an iPhone Duo as a Home Screen app: 951 × 669 landscape, with the clock and battery floating over the top right corner (about 75 × 115). The page uses the whole screen (`viewport-fit=cover`), so everything near an edge needs `env(safe-area-inset-*)`. From 720 wide the panel sits on the left, 300 wide; he wants the town as large as possible. Folded and other phones are portrait with the panel below.
+Caleb plays on the unfolded inner display of an iPhone Duo as a Home Screen app: 951 × 669 landscape, with the clock and battery floating over the top right corner (about 75 × 115). The page uses the whole screen (`viewport-fit=cover`), so everything near an edge needs `env(safe-area-inset-*)`. From 720 wide the panel sits on the left, 300 wide; he wants the town as large as possible. Folded (about 466 × 686) and other phones are portrait with the panel below. Folded, the clock and battery cover the top right corner, about 76 × 185, and the safe-area insets don't report it, so `index.html` keeps clear by screen size.
 
 ## Going live
 
