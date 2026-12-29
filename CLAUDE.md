@@ -13,7 +13,7 @@ An idle incremental game, phone first (iPhone, portrait, touch). The player runs
 
 ## Where it stands
 
-`DESIGN.md` is the approved plan for the whole game (seven ages, to space). Ages 1 (Hearth), 2 (Medieval) and 3 (Renaissance, with voyages and research) are built. Next is the Industrial age with the railway, once Caleb has played the Renaissance.
+`DESIGN.md` is the approved plan for the whole game (seven ages, to space). Ages 1 (Hearth), 2 (Medieval) and 3 (Renaissance, with voyages and research) are built. Charters and oaths are built across all three. Next is automation won from oaths, then the Industrial age with the railway.
 
 Caleb's decisions for ages 1 and 2:
 - Tapping the fire gives a small bonus forever and is never required.
@@ -26,6 +26,14 @@ Caleb's decisions for ages 1 and 2:
 - Its prices are in units of `run.unit` (what the town earned a second at the turn), and `run.lift` cancels the multipliers the town already had, so the age takes about as long in every town. Each earlier Renaissance makes it 3 times quicker.
 - Voyages and research (`clocks()`) use real time, with no limit while away. Finds are `FINDS` in `town.js`, drawn in `art/finds.js`; `S.logbook` is kept for good, and finished collections pay everywhere.
 - Homes can make way for big buildings from this age on (`room()`, `raze()`). The four oldest never do.
+
+## Charters and oaths
+
+Caleb said the game "feels shallow" after the Renaissance; charters and oaths are the answer, with earned automation next and the railway after that.
+- `laws.js` holds the names, words and strengths (`LAWS`, `LAW`, `OATHS`). What each does is in `game.js`, looked up with `law('id')` (how many copies are in force) and `oath('id')`.
+- A charter must change a rule and carry a cost or a condition, never be a plain bonus. An oath can be set aside at any time without losing anything.
+- `S.laws` are owned, `S.run.laws` signed (3 slots, more at 2 and 5 oaths kept), `S.drafts`/`S.offer` the picks waiting. `R.oldLaws` freezes the charters a town turned with, because Old Town's strength is priced into `run.unit`: read `law(id, i)` with the trade number for anything that changes a trade.
+- `flow()` is income right now, with the charters that change by the second (`tide()`); `rate()` leaves those out.
 
 ## Art
 
@@ -43,6 +51,7 @@ In `game.js`: a purchase is always one hire. `share()` is how much better it mak
 - `town.js`: a site rolled from a seed, plus the growth rules for roads, lots, walls and landmarks. No page code; runs in Node.
 - `view.js`: all 3D drawing, camera and touch controls.
   `V.fly()` is the floating camera: a run of shots (`drift`, `street`, `circle`) with fades between.
+- `laws.js`: the charters and oaths, in words and numbers.
 - `game.js`: economy, saves, panel, visitors, moving on. `window.HS` exposes the game for testing.
 - `art/`: building art. `kit.js` loads first.
 - `tools/check-towns.cjs`: old towns must rebuild exactly. `tools/check-ages.cjs [part parts]`: new towns fit everything. `tools/check-saves.cjs`: old saves load whole. `tools/play.cjs [seed] [towns] [minutes]`: a simulated player for pacing; `ren 240` at the end plays on into the Renaissance for 240 minutes. Run them after changing `town.js` or `game.js`.
