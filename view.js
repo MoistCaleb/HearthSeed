@@ -39,9 +39,9 @@ class Geo { // collects coloured triangles in world space
 V.Geo = Geo; // for the art files and the gallery
 
 // Which art piece draws a building. Homes vary by a hash of the building's own number, so a street is mixed.
-const HOMES = [['hut-long', 'hut-round', 'hut-long'], ['cottage', 'cottage-lean', 'cottage-yard', 'cottage'], ['timber-house', 'timber-shop', 'timber-house'], ['stone-house', 'stone-hall', 'stone-house'], ['town-house', 'merchant-house', 'town-house'], ['ren-house', 'ren-shop', 'ren-house', 'ren-tall', 'ren-gable']], WIDE_HOMES = ['ren-palazzo', 'ren-villa'], TRADEART = ['wood', 'farm', 'mill', 'smith', 'merchant', 'mason', 'scholar', 'weaver', 'shipwright', 'printer', 'banker', 'architect'];
+const HOMES = [['hut-long', 'hut-round', 'hut-long'], ['cottage', 'cottage-lean', 'cottage-yard', 'cottage'], ['timber-house', 'timber-shop', 'timber-house'], ['stone-house', 'stone-hall', 'stone-house'], ['town-house', 'merchant-house', 'town-house'], ['ren-house', 'ren-shop', 'ren-house', 'ren-tall', 'ren-gable'], ['ind-terrace', 'ind-corner', 'ind-tenement', 'ind-narrow', 'ind-terrace']], WIDE_HOMES = ['ren-palazzo', 'ren-villa'], WIDE_BRICK = ['ind-row', 'ind-mansion'], TRADEART = ['wood', 'farm', 'mill', 'smith', 'merchant', 'mason', 'scholar', 'weaver', 'shipwright', 'printer', 'banker', 'architect', 'miner', 'millhand', 'railway', 'engineer', 'industrialist'];
 function pieceOf(b) {
-  if (b.kind === 'h') { const L = HOMES[b.level]; if (b.tent) return 'tent'; if (b.wide) return WIDE_HOMES[b.v < .6 ? 0 : 1]; if (!b.level && site.round) return b.v * 97 % 1 < .7 ? 'hut-round' : 'hut-long'; return L[Math.floor(b.v * 9973 % 1 * L.length)] }
+  if (b.kind === 'h') { const L = HOMES[b.level]; if (b.tent) return 'tent'; if (b.wide) return (b.level > 5 ? WIDE_BRICK : WIDE_HOMES)[b.v < .6 ? 0 : 1]; if (!b.level && site.round) return b.v * 97 % 1 < .7 ? 'hut-round' : 'hut-long'; return L[Math.floor(b.v * 9973 % 1 * L.length)] }
   if (b.kind === 'm') return 'mark-' + b.id; if (b.kind[0] === 't') return TRADEART[+b.kind.slice(1)] + '-' + (b.tier || TIER0[+b.kind.slice(1)]); return b.id;
 }
 
@@ -58,7 +58,7 @@ V.init = (canvas, still) => {
   mat = new T3.MeshLambertMaterial({ vertexColors: true }); matW = new T3.MeshBasicMaterial({ color: '#3d4650' }); matF = new T3.MeshBasicMaterial({ vertexColors: true, side: T3.DoubleSide }); group = new T3.Group; scene.add(group); controls(canvas);
 };
 V.load = (t) => { // draw a whole town at once
-  town = t; site = t.site; { const c = sun.shadow.camera; c.left = c.bottom = -t.rad - 6; c.right = c.top = t.rad + 6; c.updateProjectionMatrix() } C = CLIMES[site.clime]; group.traverse(o => { if (o.geometry) o.geometry.dispose() }); group.clear(); geos.clear(); pops = []; sails = []; dirty.clear(); sm = []; wk = []; boats = []; waves = []; sp = []; infra = null; fleet = []; lanes = null; home = 0;
+  town = t; site = t.site; { const c = sun.shadow.camera; c.left = c.bottom = -t.rad - 6; c.right = c.top = t.rad + 6; c.updateProjectionMatrix() } C = CLIMES[site.clime]; group.traverse(o => { if (o.geometry) o.geometry.dispose() }); group.clear(); geos.clear(); pops = []; sails = []; dirty.clear(); sm = []; wk = []; boats = []; waves = []; sp = []; infra = null; fleet = []; lanes = null; home = 0; track = null; cars = [];
   land(); plant(); batches = Array.from({ length: NB }, () => { const a = mesh(buf([], []), mat), b = mesh(buf([]), matW, 0); group.add(a, b); return [a, b] });
   fireMesh = mesh(buf([], []), matF, 0); group.add(fireMesh); hearth = null; for (const b of t.b) addB(b, false); kindle(false); for (let i = 0; i < NB; i++) bake(i); roads(); fires(); hideTrees(); glow();
   const pg = new Geo; pg.cyl(0, 0, 0, .17, .12, .5, 6, '#ffffff'); pg.k = 1; pg.cyl(0, .5, 0, .13, .1, .22, 6, '#e8b894'); walkers = new T3.InstancedMesh(buf(pg.p, pg.c), mat, 80); walkers.castShadow = true; walkers.frustumCulled = false; walkers.count = 0; const cs = ['#b8402e', '#2f6f86', '#d9a137', '#6d4c86', '#4f7a42', '#e8dcc4', '#7c4a30']; for (let i = 0; i < 80; i++) walkers.setColorAt(i, col(cs[i % 7])); group.add(walkers);
@@ -96,7 +96,7 @@ function dropB(b) { const G = geos.get(b), h = sails.findIndex(s => s.b === b); 
 function fires() { const p = [...wallFire[0]], c = [...wallFire[1]]; for (const G of geos.values()) if (!G.pop && G.f.length) { for (const v of G.f) p.push(v); for (const v of G.fc) c.push(v) } fireMesh.geometry.dispose(); fireMesh.geometry = buf(p, c); fireMesh.visible = p.length > 0 }
 // the hearth at the first crossroads. Towns from before it existed get one if nothing was built in the way
 function kindle(anim) {
-  const id = 'hearth-' + (town.age === 3 ? 4 : town.age === 1 ? town.b.length > 16 ? 2 : 1 : 3); if (hearth && hearth.id === id) return; const y = town.h(0, 0), b = hearth || { x: 0, z: 0, y, a: town.a0, w: 3.6, d: 3.6, lo: y - .5, v: .37, kind: 'f', name: 'The hearth' };
+  const id = 'hearth-' + (town.age === 4 ? 5 : town.age === 3 ? 4 : town.age === 1 ? town.b.length > 16 ? 2 : 1 : 3); if (hearth && hearth.id === id) return; const y = town.h(0, 0), b = hearth || { x: 0, z: 0, y, a: town.a0, w: 3.6, d: 3.6, lo: y - .5, v: .37, kind: 'f', name: 'The hearth' };
   if (!hearth && !town.hearth && town.b.some(q => hit(b, q, -.3))) return; b.id = id; hearth = b; addB(b, anim);
 }
 let haloTex; function glow() {
@@ -117,7 +117,7 @@ function pairs() {
 }
 const onSpan = (s, x, z) => spans.some(o => { if (o === s || ![o.p, o.q].some(n => n === s.p || n === s.q)) return false; const p = town.nodes[o.p], q = town.nodes[o.q], dx = q.x - p.x, dz = q.z - p.z, L = Math.hypot(dx, dz), f = ((x - p.x) * dx + (z - p.z) * dz) / L; return f > 0 && f < L && Math.abs((x - p.x) * dz - (z - p.z) * dx) / L < o.w / 2 - .02 });
 function roads() {
-  if (infra) { group.remove(infra, infraW); infra.geometry.dispose(); infraW.geometry.dispose() } const g = new Geo, H = town.h, st = site.stone, paved = town.b.length > 55, late = town.age === 3, PAVE = late ? 44 : 24, y = (x, z) => H(x, z) + .13;
+  if (infra) { group.remove(infra, infraW); infra.geometry.dispose(); infraW.geometry.dispose() } const g = new Geo, H = town.h, st = site.stone, paved = town.b.length > 55, late = town.age >= 3, PAVE = town.age > 3 ? 56 : late ? 44 : 24, y = (x, z) => H(x, z) + .13;
   const strip = (s, col1, wd, lift) => { const p = town.nodes[s.p], q = town.nodes[s.q], n = Math.max(3, Math.ceil(s.rect.d / 1)), nx = Math.cos(s.rect.a) * wd / 2, nz = -Math.sin(s.rect.a) * wd / 2; for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, P = (t, m) => { const x = lerp(p.x, q.x, t) + nx * m, z = lerp(p.z, q.z, t) + nz * m; return [x, y(x, z) + lift, z] }; for (const [u, v] of [[-1, 0], [0, 1]]) g.quad(P(a, u), P(b, u), P(b, v), P(a, v), col1) } };
   const pv = new T3.Color(site.stone).lerp(new T3.Color(C.road), .45).getHex(), pc = '#' + pv.toString(16).padStart(6, '0');
   const put = (id, x, z, a, w, d, v) => { let lo = 1e9; const o = { x, z, a, w, d, y: H(x, z), v }; for (const c of corners(o)) lo = Math.min(lo, H(c[0], c[1])); o.lo = Math.min(lo, o.y); g.set(x, o.y, z, a); ART.draw(id, g, o, site, H); g.set(0, 0, 0, 0) };
@@ -126,7 +126,7 @@ function roads() {
     const p = town.nodes[s.p], q = town.nodes[s.q], near = Math.hypot(s.rect.x, s.rect.z) < PAVE;
     if (s.bridge) { const n = Math.max(4, Math.round(s.rect.d / .9)), y0 = H(p.x, p.z) + .15, y1 = H(q.x, q.z) + .15; for (let k = 0; k < n; k++) { const a = (k + .5) / n, x = lerp(p.x, q.x, a), z = lerp(p.z, q.z, a), Y = lerp(y0, y1, a) + Math.sin(a * Math.PI) * 1.1; g.set(x, Y, z, s.rect.a); g.box(0, -.45, 0, s.w, .45, s.rect.d / n + .12, st); for (const m of [-1, 1]) if (!onSpan(s, x + Math.cos(s.rect.a) * m * s.w / 2, z - Math.sin(s.rect.a) * m * s.w / 2)) g.box(m * s.w / 2, -.45, 0, .22, 1, s.rect.d / n + .12, st); if (k % 4 === 2) { g.box(0, -Y - 2.4, 0, s.w - .2, Y + 2, .8, st) } } g.set(0, 0, 0, 0) }
     else { strip(s, paved && near ? pc : C.road, s.w, 0) }
-    if (paved && i % (late ? 4 : 2) === 0 && near && !s.bridge) { const x = s.rect.x + Math.cos(s.rect.a) * (s.w / 2 + .1), z = s.rect.z - Math.sin(s.rect.a) * (s.w / 2 + .1); if (late) { put('lamp-3', x, z, s.rect.a, 1, 1, .3); return } g.set(x, H(x, z), z, s.rect.a); g.box(0, 0, 0, .1, 1.5, .1, '#3d322c'); g.box(0, 1.5, 0, .3, .08, .3, '#3d322c'); for (let f = 0; f < 4; f++) g.win(f, 0, 1.6, .1, .2, .28, '#3d322c'); g.box(0, 1.9, 0, .32, .1, .32, '#3d322c'); g.set(0, 0, 0, 0) }
+    if (paved && i % (late ? 4 : 2) === 0 && near && !s.bridge) { const x = s.rect.x + Math.cos(s.rect.a) * (s.w / 2 + .1), z = s.rect.z - Math.sin(s.rect.a) * (s.w / 2 + .1); if (late) { put(town.age > 3 ? 'lamp-4' : 'lamp-3', x, z, s.rect.a, 1, 1, .3); return } g.set(x, H(x, z), z, s.rect.a); g.box(0, 0, 0, .1, 1.5, .1, '#3d322c'); g.box(0, 1.5, 0, .3, .08, .3, '#3d322c'); for (let f = 0; f < 4; f++) g.win(f, 0, 1.6, .1, .2, .28, '#3d322c'); g.box(0, 1.9, 0, .32, .1, .32, '#3d322c'); g.set(0, 0, 0, 0) }
   });
   for (const nd of town.nodes) { if (H(nd.x, nd.z) < .5) continue; const R = nd === town.nodes[0] ? 1.9 : nd.k > 2 ? 1.25 : .95, c = paved && Math.hypot(nd.x, nd.z) < PAVE ? pc : C.road, A = g.ring(nd.x, nd.z, R, 9); for (let i = 0; i < 9; i++) { const a = A[i], b = A[(i + 1) % 9]; g.tri([nd.x, y(nd.x, nd.z) + .012, nd.z], [a[0], y(a[0], a[1]) + .012, a[1]], [b[0], y(b[0], b[1]) + .012, b[1]], c) } }
   if (town.ring) { // art pieces: +x faces out, d runs along the wall
@@ -169,7 +169,7 @@ V.frame = (dt, live = 1) => {
 };
 // ---- ships and caravans. V.fleet(n) is how many are at home; more or fewer than last time and one is seen coming or going
 let fleet = [], lanes = null, home = 0;
-const vessel = () => { const g = new Geo, id = lanes.sea ? 'galleon' : 'coach', P = ART.list[id]; ART.draw(id, g, { x: 0, y: 0, z: 0, a: 0, w: P.w, d: P.d, lo: 0, v: .2 + fleet.length * .23 }, site, () => 0); const m = mesh(buf(g.p, g.c), mat); if (!lanes.sea) m.scale.setScalar(1.15); group.add(m); return m };
+const vessel = () => { const g = new Geo, id = lanes.sea ? town.age > 3 ? 'steamship' : 'galleon' : 'coach', P = ART.list[id]; ART.draw(id, g, { x: 0, y: 0, z: 0, a: 0, w: P.w, d: P.d, lo: 0, v: .2 + fleet.length * .23 }, site, () => 0); const m = mesh(buf(g.p, g.c), mat); if (!lanes.sea) m.scale.setScalar(1.15); group.add(m); return m };
 // where they wait and the way out of the picture: open water if a ship can get anywhere, otherwise the longest road
 function findLanes() {
   const R = town.rad, H = town.h, wet = (x, z, k = 2.2) => { for (let a = 0; a < 6; a += 1.05) if (H(x + Math.cos(a) * k, z + Math.sin(a) * k) > -.7) return false; return true }, bridges = town.segs.filter(s => s.bridge); let best = null, bk = 1e9;
@@ -179,18 +179,40 @@ function findLanes() {
 }
 const along = (P, d) => { for (let i = 1; i < P.length; i++) { const L = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (d <= L || i === P.length - 1) { const t = Math.min(1, d / L); return [lerp(P[i - 1][0], P[i][0], t), lerp(P[i - 1][1], P[i][1], t), Math.atan2(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])] } d -= L } return [P[0][0], P[0][1], 0] };
 V.fleet = (n, quiet) => { lanes ??= findLanes(); if (!lanes || n === home) return; const len = lanes.pts.reduce((a, p, i, P) => i ? a + Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0, 0); lanes.len = len; while (home < n) { fleet.push({ m: vessel(), slot: home, d: quiet ? 0 : len, to: 0 }); home++ } while (home > n) { home--; const f = fleet.filter(f => f.to === 0).pop(); if (f) f.to = len } };
+V.refit = () => { for (const f of fleet) { group.remove(f.m); f.m.geometry.dispose() } fleet = []; const n = home; home = 0; V.fleet(n, true) }; // new ships for a new age
 V.sea = () => (lanes ??= findLanes() || false) && !!lanes.sea;
 function sail(dt) {
   for (let i = fleet.length - 1; i >= 0; i--) { const f = fleet[i], go = f.to - f.d, v = Math.min(Math.abs(go), dt * (lanes.sea ? 3.2 : 2.6)); f.d += Math.sign(go) * v; if (f.to > 0 && f.d >= f.to - .01) { group.remove(f.m); f.m.geometry.dispose(); fleet.splice(i, 1); continue }
     const [x, z, a] = along(lanes.pts, f.d), side = (f.slot - .5) * (lanes.sea ? 5.4 : 1.1) * Math.max(0, 1 - f.d / 9), k = smooth(0, 6, lanes.len - f.d); f.m.scale.setScalar(Math.max(.01, k) * (lanes.sea ? 1 : 1.15)); f.turn = f.turn === undefined ? a : f.turn; const want = go < -.05 ? a + Math.PI : a, df = Math.atan2(Math.sin(want - f.turn), Math.cos(want - f.turn)); f.turn += df * Math.min(1, dt * 1.6);
     f.m.position.set(x + Math.cos(a) * side, lanes.sea ? .1 + Math.sin(gust * 1.1 + f.slot) * .08 : town.h(x, z) + .15, z - Math.sin(a) * side); f.m.rotation.set(0, f.turn, lanes.sea ? Math.sin(gust * .8 + f.slot * 2) * .035 : 0) }
 }
+// ---- the railway: rails laid along the streets, and trains on them. V.rail(way) lays the line (see rail() in town.js), V.trains puts the trains on it
+let track = null, line = null, cars = [], railDraw = null; const CARS = ['engine-1', 'coal-wagon', 'carriage', 'van'], SCALE = .72, GAP = 3.05;
+V.rail = way => {
+  if (track) { group.remove(track); track.geometry.dispose(); track = null } line = way; if (!way) { for (const c of cars) { group.remove(c.m); c.m.geometry.dispose() } cars = []; return }
+  const g = new Geo, P = way.pts, L = P.length, side = i => { const a = P[Math.max(0, i - 1)], b = P[Math.min(L - 1, i + 1)], x = b[0] - a[0], z = b[2] - a[2], d = Math.hypot(x, z) || 1; return [z / d, -x / d] };
+  for (let i = 0; i < L; i++) { const [nx, nz] = side(i), p = P[i], y = p[1] + .2; if (i % 1 === 0) { g.set(p[0], y, p[2], Math.atan2(-nz, nx) + Math.PI / 2); g.box(0, -.02, 0, .2, .04, 1.25, '#5a4636'); g.set(0, 0, 0, 0) }
+    if (i) { const q = P[i - 1], [mx, mz] = side(i - 1), Y = q[1] + .2; for (const m of [-1, 1]) { const f = (r, n, y0, k, h) => [r[0] + n[0] * (m * .37 + k), y0 + h, r[2] + n[1] * (m * .37 + k)]; g.quad(f(q, [mx, mz], Y, -.05, .09), f(p, [nx, nz], y, -.05, .09), f(p, [nx, nz], y, .05, .09), f(q, [mx, mz], Y, .05, .09), '#aeb6bd') } } }
+  track = mesh(buf(g.p, g.c), V.two, 0); group.add(track);
+};
+const spot = d => { const L = line.len, P = line.pts; let a = 0, b = L.length - 1; d = clamp(d, 0, line.total); while (b - a > 1) { const m = a + b >> 1; if (L[m] > d) b = m; else a = m } const t = L[b] > L[a] ? (d - L[a]) / (L[b] - L[a]) : 0; return [lerp(P[a][0], P[b][0], t), lerp(P[a][1], P[b][1], t) + .3, lerp(P[a][2], P[b][2], t)] };
+// s: metres along the line, dir: which way. A second train runs the same line from the other end
+V.trains = (s, dir, n) => {
+  if (!line || line.total < 4) return; while (cars.length < n * CARS.length) { const k = cars.length, id = k === 4 ? 'engine-2' : CARS[k % 4], P = ART.list[id], g = new Geo; ART.draw(id, g, { x: 0, y: 0, z: 0, a: 0, w: P.w, d: P.d, lo: 0, v: .3 + k * .13 }, site, () => 0); const m = mesh(buf(g.p, g.c), mat); m.scale.setScalar(SCALE); group.add(m); cars.push({ m, k }) }
+  const half = Math.min(GAP * 1.5, line.total / 2); for (const c of cars) { const two = c.k > 3, S = clamp(two ? line.total - s : s, half, line.total - half) + (1.5 - c.k % 4) * GAP * (two ? -1 : 1), a = spot(S - .9), b = spot(S + .9), p = c.m.position; p.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); const dx = b[0] - a[0], dz = b[2] - a[2]; if (dx * dx + dz * dz > .01) c.m.rotation.set(-Math.atan2(b[1] - a[1], Math.hypot(dx, dz)), Math.atan2(dx, dz) + (two ? Math.PI : 0), 0, 'YXZ'); if (two) c.m.rotation.x *= -1;
+    if (c.k % 4 === 0) { c.at = p; if (Math.random() < .12 && sm.length < 55) sm.push({ x: p.x, y: p.y + 1.7, z: p.z, t: 0, l: 2.2, s: .8, up: .7 }) } }
+};
+// a seat at the front of the first train
+function ride() {
+  if (!line || cars.length < 4 || line.total < 25) return null; const A = new T3.Vector3; let yaw, back = 1; return { l: 20, at: () => { const e = cars[0].m, p = e.position, c = cars[3].m.position, dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz) || 1, a = Math.atan2(dx, dz); yaw = yaw === undefined ? a : yaw + Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw)) * .1; const x = c.x - Math.sin(yaw) * 4.6, z = c.z - Math.cos(yaw) * 4.6; cam.position.set(x, Math.max(ground(x, z), c.y) + 5.2, z); A.set(p.x + Math.sin(yaw) * 7, p.y + 1.2, p.z + Math.cos(yaw) * 7); cam.lookAt(A) } };
+}
 // ---- the floating camera: a run of shots, each { l: seconds, at(t from 0 to 1): puts the camera }, with a fade between
 let film = null; const AIM = new T3.Vector3;
+V.filmTo = k => { if (film) { film.n = k; film.t = 1e9 } }; // jump to a shot, for testing
 V.fly = on => { film = on ? { n: 0, t: 0, shot: null } : null; cam.near = on ? .4 : 5; cam.fov = on ? 46 : 30; cam.updateProjectionMatrix(); orbit.last = gust };
 const ground = (x, z) => Math.max(0, town.h(x, z)), glide = t => t * .8 + smooth(0, 1, t) * .2;
 function shoot(dt) {
-  const F = film; if (!F.shot || F.town !== town || F.t >= F.shot.l) { F.town = town; F.t = 0; F.shot = [drift, street, circle, street, circle][F.n++ % 5]() || circle() }
+  const F = film; if (!F.shot || F.town !== town || F.t >= F.shot.l) { F.town = town; F.t = 0; F.shot = (line ? [drift, ride, circle, street, ride, circle] : [drift, street, circle, street, circle, street])[F.n++ % 6]() || circle() }
   F.t += dt; const { l, at } = F.shot; at(glide(Math.min(1, F.t / l))); if (V.onFade) V.onFade(Math.max(1 - smooth(0, .9, F.t), smooth(l - .8, l - .05, F.t)).toFixed(3));
 }
 // down a street, just over people's heads

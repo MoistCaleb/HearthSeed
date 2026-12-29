@@ -13,6 +13,9 @@ const LAWS = {
   young: { n: 'Young Masters', d: 'People who matter are worth twice as much, but live half as long' },
   pilgrims: { n: 'Pilgrim Road', d: 'What your landmarks give is squared, but people who matter count for half' },
   toll: { n: 'Bridge Toll', d: 'Everything ×{toll} for each bridge in town, but no more festivals' },
+  loop: { age: 4, n: 'Ring Line', d: 'The last station links back to the first, however far. Arriving trains pay nothing' },
+  freight: { age: 4, n: 'Heavy Freight', d: 'Arriving trains pay ×{freight}. Links between stations are half as strong' },
+  shuttle: { age: 4, n: 'The Shuttle', d: 'A line of exactly two stations links them ×{shuttle} as strongly' },
   school: { n: 'Night School', oath: 'nofarm', d: 'Your newest trade trains itself, doubling every 2 minutes until it has 500 workers for each hire' },
   closed: { n: 'Closed Shop', oath: 'four', d: 'Everything ×{closed} for each trade you have never hired from' },
   hearth: { n: 'Keepers of the Flame', oath: 'winter', d: 'A roaring fire pays up to ×{hearth}, and burns three times as long. A cold one halves your coin' },
@@ -22,7 +25,7 @@ const LAWS = {
   fresh: { n: 'Fresh Start', oath: 'clock', d: 'Everything is ×{fresh} in a new town, fading over its first 20 minutes' },
   level: { n: 'Level Ground', oath: 'guild', d: 'Every trade gets the jumps of the trade with the most hires. Prices climb faster' }
 };
-const LAW = { stairs: 5, twins: 4, patience: 5, rush: 4, night: 12, fest: 12, toll: 1.5, closed: 3, hearth: 8, fresh: 2.5 };
+const LAW = { stairs: 5, twins: 4, patience: 5, rush: 4, night: 12, fest: 12, toll: 1.5, closed: 3, hearth: 8, fresh: 2.5, freight: 4, shuttle: 6 };
 // Oaths are sworn when settling and last until the minster is finished
 const OATHS = {
   nofarm: { n: 'No farmers', d: 'Nobody here will work the fields. Millers train woodcutters directly' },
