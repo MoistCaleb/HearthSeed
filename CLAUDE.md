@@ -13,7 +13,7 @@ An idle incremental game, phone first (iPhone, portrait, touch). The player runs
 
 ## Where it stands
 
-`DESIGN.md` is the approved plan for the whole game (seven ages, to space). Ages 1 (Hearth), 2 (Medieval) and 3 (Renaissance, with voyages and research) are built. Charters, oaths and the helpers oaths bring are built across all three. Next is the Industrial age with the railway.
+`DESIGN.md` is the approved plan for the whole game (seven ages, to space). Ages 1 (Hearth), 2 (Medieval), 3 (Renaissance, with voyages and research) and 4 (Industrial, with the railway) are built. Charters, oaths and the helpers oaths bring work across all of them. Next is the kingdom, a bigger reset.
 
 Caleb's decisions for ages 1 and 2:
 - Tapping the fire gives a small bonus forever and is never required.
@@ -26,6 +26,15 @@ Caleb's decisions for ages 1 and 2:
 - Its prices are in units of `run.unit` (what the town earned a second at the turn), and `run.lift` cancels the multipliers the town already had, so the age takes about as long in every town. Each earlier Renaissance makes it 3 times quicker.
 - Voyages and research (`clocks()`) use real time, with no limit while away. Finds are `FINDS` in `town.js`, drawn in `art/finds.js`; `S.logbook` is kept for good, and finished collections pay everywhere.
 - Homes can make way for big buildings from this age on (`room()`, `raze()`). The four oldest never do.
+
+## The Industrial age and the railway
+
+- Starts from a finished exhibition hall (`steam()`), the same way as `reborn()`: trades 12 to 16, prices in `run.unit4`, `run.lift4`, `run.oldLaws4`. Old Town is then everything before (`old()`).
+- Income must never fall when an age turns. Townsfolk move to the new trades, so `hold()` leaves Old Town what they gave it.
+- `run.rail`: `built` (stations), `line` (their order), `s`, `dir`, `wait` (the train). Stops 0 to 4 are the trades, 5 is Old Town. `Town.rail(ids)` finds the way through the streets; `hops()` gives each pair's distance, link and pay. Close stations lift both trades (`linkOf()`), far ones pay coin on arrival (`payOf()`). Away or in big steps, `trains()` uses the average, `railPay()`.
+- Short lines should grow faster and long ones pay more at once. Check both with `tools/play.cjs`.
+- Three charters (`age: 4` in `LAWS`) only turn up after the first Industrial town.
+- In `view.js`, `V.rail()` lays the track and `V.trains()` moves the trains; `ride()` is the shot from behind the train. Town letters: `W` turns the age, characters 0xD0 to 0xD5 place stations.
 
 ## Charters and oaths
 
@@ -57,7 +66,7 @@ In `game.js`: a purchase is always one hire. `share()` is how much better it mak
 - `laws.js`: the charters and oaths, in words and numbers.
 - `game.js`: economy, saves, panel, visitors, moving on. `window.HS` exposes the game for testing.
 - `art/`: building art. `kit.js` loads first.
-- `tools/check-towns.cjs`: old towns must rebuild exactly. `tools/check-ages.cjs [part parts]`: new towns fit everything. `tools/check-saves.cjs`: old saves load whole. `tools/play.cjs [seed] [towns] [minutes]`: a simulated player for pacing; `ren 240` at the end plays on into the Renaissance for 240 minutes. Run them after changing `town.js` or `game.js`.
+- `tools/check-towns.cjs`: old towns must rebuild exactly. `tools/check-ages.cjs [part parts]`: new towns fit everything. `tools/check-saves.cjs`: old saves load whole. `tools/play.cjs [seed] [towns] [minutes]`: a simulated player for pacing; `ren 240` at the end plays on into the Renaissance for 240 minutes, and `ren 480 short 240` (or `long`, `none`) then plays the Industrial age. Run them after changing `town.js` or `game.js`.
 
 ## Screen
 
@@ -80,5 +89,5 @@ Pushing to `main` puts the game on https://moistcaleb.github.io/HearthSeed/ (`.g
 
 ## Not verified
 
-- Pacing comes from simulated play only: the simulated player turns the first age in 4 to 9 minutes, and later towns take 5 to 12. People are slower. In the Renaissance the simulated player, who never looks away, finishes the exhibition hall in roughly 2 to 6 hours.
+- Pacing comes from simulated play only: the simulated player turns the first age in 4 to 9 minutes, and later towns take 5 to 12. People are slower. In the Renaissance the simulated player, who never looks away, finishes the exhibition hall in roughly 2 to 6 hours. In the Industrial age it meets all five trades in 20 to 60 minutes and needs more than 3 hours for the power station.
 - Frame rate on the iPhone has not been measured, only that the preview felt smooth (145,000 to 175,000 triangles). The wider map is 190,000 to 235,000 in under 40 draw calls.
